@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('resolveAPI', {
     getTimelineDetails: (opts) => ipcRenderer.invoke('resolve:getTimelineDetails', opts),
     openFolder: (dir) => ipcRenderer.invoke('shell:openFolder', dir),
     chooseFolder: () => ipcRenderer.invoke('dialog:chooseFolder'),
+    getVersion: () => ipcRenderer.invoke('app:version'),
     loadSettings: () => ipcRenderer.invoke('settings:load'),
     saveSettings: (s) => ipcRenderer.invoke('settings:save', s),
     startExport: (payload) => ipcRenderer.invoke('export:start', payload),

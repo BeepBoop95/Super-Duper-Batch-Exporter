@@ -10,6 +10,7 @@
 <body>
     <header class="toolbar">
         <h1>Super Duper Batch Exporter</h1>
+        <span id="appVersion" class="app-version"></span>
         <span class="spacer"></span>
         <select id="setups" aria-label="Saved setups" title="Save the whole setup (bins, folders, presets, versions, options) and recall it later"></select>
         <span id="project" class="muted"></span>
@@ -128,6 +129,7 @@
             <div id="splashError" class="splash-error" hidden></div>
             <button id="splashRetry" class="primary" hidden>Try again</button>
         </div>
+        <div id="splashVersion" class="splash-version"></div>
         <canvas id="splashGrain" class="splash-grain" aria-hidden="true"></canvas>
     </div>
     <script src="renderer.js"></script>

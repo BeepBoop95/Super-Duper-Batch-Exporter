@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.2 (2026-12-01)
+
+- Version number shown next to the title, in the corner of the splash screen, and at the top of Activity.
+
 ## 2.2.1 (2026-12-01)
 
 - The splash screen shows on every launch again (the saved bin list from 2.1.0 had been skipping it). It
