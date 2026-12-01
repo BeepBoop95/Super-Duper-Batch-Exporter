@@ -73,6 +73,8 @@ const state = {
     setups: {},               // name -> saved setup
     project: null,            // Resolve project the batches belong to
     byProject: {},            // saved bin choices per project
+    tlPresets: {},            // timeline name -> render preset set for that timeline only (current project)
+    tlPresetsByProject: {},   // the same, saved per project
     legacyBatches: null,
     pending: new Set(),       // timeline names whose tracks/markers are being read from Resolve
     failed: new Set()         // names whose read failed; not retried until Reload
@@ -112,10 +114,37 @@ function batchTimelines(batch) {
 function templateName(batch, tl) {
     const d = new Date();
     const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const vals = { timeline: tl.name, bin: batch.bin.split('/').pop(), project: state.project || '', date, preset: batch.preset || $('preset').value || '' };
+    const vals = { timeline: tl.name, bin: batch.bin.split('/').pop(), project: state.project || '', date, preset: effectivePreset(batch, tl) };
     const tpl = ($('nameTpl').value || '{timeline}').trim() || '{timeline}';
     const out = tpl.replace(/\{(\w+)\}/g, (m, k) => (k.toLowerCase() in vals ? vals[k.toLowerCase()] : m));
     return out.replace(/[<>:"/\\|?*]/g, '_').trim() || tl.name.replace(/[<>:"/\\|?*]/g, '_');
+}
+
+// The preset a timeline renders with: its own, else the bin preset, else the master preset.
+function effectivePreset(batch, tl) {
+    return state.tlPresets[tl.name] || batch.preset || $('preset').value || '';
+}
+
+function presetCell(b, tl) {
+    const own = state.tlPresets[tl.name] || '';
+    const inherited = b.preset || $('preset').value || 'No preset';
+    const from = b.preset ? 'the bin preset' : 'the master preset';
+    const sel = h('select', {
+        class: `row-preset${own ? ' own' : ''}`, 'aria-label': `Render preset for ${tl.name}`,
+        title: own ? `Set for this timeline only. Choose the first option to follow ${from} again.` : `Follows ${from}: ${inherited}`,
+        onclick: (e) => e.stopPropagation(),
+        onchange: (e) => {
+            if (e.target.value) state.tlPresets[tl.name] = e.target.value; else delete state.tlPresets[tl.name];
+            const rs = rowState(b, tl);
+            if (!rs.custom) rs.filename = templateName(b, tl);   // {preset} may be in the filename template
+            renderList(); renderSummary(); persist();
+        }
+    },
+    h('optgroup', { label: b.preset ? 'Bin preset' : 'Master preset' }, h('option', { value: '' }, inherited)),
+    h('optgroup', { label: 'This timeline only' }, ...state.data.presets.map((p) => h('option', { value: p }, p))));
+    if (own && !state.data.presets.includes(own)) sel.lastChild.append(h('option', { value: own }, `${own} (missing)`));
+    sel.value = own;
+    return sel;
 }
 
 function rowState(batch, tl) {
@@ -203,10 +232,10 @@ function renderBatchConfig() {
     if (sel && !b) $('empty').hidden = true;
     if (!b) return;
     $('recurse').checked = b.recurse;
-    // Preset for this bin: '' means the one chosen at the top of the window.
+    // Bin preset: '' means use the master preset.
     const top = $('preset').value;
     $('binPreset').replaceChildren(
-        h('option', { value: '' }, `Same as top (${top || 'none'})`),
+        h('option', { value: '' }, `Master preset (${top || 'none'})`),
         ...state.data.presets.map((p) => h('option', { value: p }, p)));
     $('binPreset').value = b.preset && (state.data.presets.includes(b.preset) || !state.data.presets.length) ? b.preset : (b.preset ? '' : '');
     if (b.preset && !state.data.presets.includes(b.preset)) {
@@ -273,6 +302,7 @@ function renderList() {
             oninput: (e) => { rs.filename = e.target.value; rs.custom = e.target.value.trim() !== ''; e.target.classList.toggle('custom-name', rs.custom); persist(); },
             onblur: (e) => { if (!rs.custom) { rs.filename = templateName(b, tl); e.target.value = rs.filename; } }
         }),
+        presetCell(b, tl),
         h('span', {}, pill),
         h('span', { class: 'num muted' }, markerText),
         statusCell(rs));
@@ -570,9 +600,13 @@ function collectIssues(mode) {
     const badPreset = [...new Set(targets.filter(([b]) => b.preset && !presets.includes(b.preset)).map(([b]) => `${b.bin.split('/').pop()}: ${b.preset}`))];
     if (badPreset.length) add('blocked', 'A bin\u2019s render preset no longer exists', badPreset,
         'Resolve doesn\u2019t have a preset with that name any more (renamed or deleted).',
-        ['Select the bin and pick another preset, or choose \u201cSame as top\u201d.']);
-    if (!$('preset').value && targets.some(([b]) => !b.preset)) add('blocked', 'No render preset chosen', ['Preset'],
-        'Pick a render preset at the top of the window.', ['Create one on Resolve\u2019s Deliver page if the list is empty, then press Reload.']);
+        ['Select the bin and pick another preset, or choose \u201cMaster preset\u201d.']);
+    const badTl = [...new Set(targets.filter(([, tl]) => state.tlPresets[tl.name] && !presets.includes(state.tlPresets[tl.name])).map(([, tl]) => `${tl.name}: ${state.tlPresets[tl.name]}`))];
+    if (badTl.length) add('blocked', 'A timeline\u2019s render preset no longer exists', badTl,
+        'Resolve doesn\u2019t have a preset with that name any more (renamed or deleted).',
+        ['Pick another preset in that timeline\u2019s Preset column, or choose its first option to follow the bin again.']);
+    if (targets.some(([b, tl]) => !effectivePreset(b, tl))) add('blocked', 'No render preset chosen', ['Preset'],
+        'Pick a master preset at the top of the window.', ['Create one on Resolve\u2019s Deliver page if the list is empty, then press Reload.']);
     const noDest = [...new Set(targets.filter(([b]) => !b.dest.trim()).map(([b]) => b.bin.split('/').pop()))];
     if (noDest.length) add('blocked', 'A bin has no destination folder', noDest,
         'Resolve needs a folder to write the files to.',
@@ -701,6 +735,7 @@ const optionValues = () => ({
 function collectSettings() {
     return {
         setups: state.setups,
+        tlPresetsByProject: state.project ? { ...state.tlPresetsByProject, [state.project]: state.tlPresets } : state.tlPresetsByProject,
         byProject: state.project ? { ...state.byProject, [state.project]: state.batches.filter((b) => b.on || b.dest).map(({ bin, recurse, dest, on, preset }) => ({ bin, recurse, dest, on, preset: preset || '' })) } : state.byProject,
         preset: $('preset').value, versions: state.versions, source: state.source, trackNames: state.trackNames,
         format: state.format, range: state.range, options: optionValues()
@@ -728,6 +763,7 @@ function applySettings(s, imported) {
     if (typeof o.sfxSubs === 'string') $('sfxSubs').value = o.sfxSubs;
     for (const id of ['subfolders', 'matchRes', 'matchFps']) if (typeof o[id] === 'boolean') $(id).checked = o[id];
     state.byProject = (s.byProject && typeof s.byProject === 'object') ? s.byProject : {};
+    state.tlPresetsByProject = (s.tlPresetsByProject && typeof s.tlPresetsByProject === 'object') ? s.tlPresetsByProject : {};
     state.setups = (s.setups && typeof s.setups === 'object') ? s.setups : {};
     renderSetups();
     state.legacyBatches = Array.isArray(s.batches) ? s.batches : null;   // pre-2.0.4: one list for every project
@@ -786,8 +822,12 @@ function applyData(data, { fresh }) {
     if (state.pendingSettings) { applySettings(state.pendingSettings.settings, state.pendingSettings.imported); state.pendingSettings = null; }
     if (state.project !== data.project) {
         // Another project: park this one's bin choices and bring up the new one's.
-        if (state.project) state.byProject[state.project] = collectSettings().byProject[state.project];
+        if (state.project) {
+            state.byProject[state.project] = collectSettings().byProject[state.project];
+            state.tlPresetsByProject[state.project] = state.tlPresets;
+        }
         state.project = data.project;
+        state.tlPresets = { ...(state.tlPresetsByProject[data.project] || {}) };
         applyBatches(data.project);
     }
     // Real projects start with no batches (the user adds them); the preview fills in some so the UI can be judged.
@@ -876,7 +916,7 @@ function buildPayload(render) {
             items.push({
                 key: rowKey(b, tl.name), name: tl.name, dest: b.dest.trim(), filename: rs.filename.trim() || tl.name,
                 single: subsEmpty(tl) ? 'none' : undefined,
-                preset: b.preset || undefined,
+                preset: state.tlPresets[tl.name] || b.preset || undefined,
                 tracks: tl.tracks.map((t) => ({ key: t.key, id: t.id, on: t.on, sub: t.sub, cur: t.def.on })),
                 markers: tl.markers.filter((m) => m.picked).map((m) => ({ offset: m.offset, name: m.name }))
             });
@@ -1006,11 +1046,13 @@ function snapshot() {
             name: t.name, picked: t.markers.filter((m) => m.picked).map((m) => m.offset),
             tracks: t.tracks.map((x) => [x.id, x.on, x.sub]), custom: t.custom
         })),
-        binSel: state.binSel
+        binSel: state.binSel,
+        tlPresets: { ...state.tlPresets }
     };
 }
 
 function restore(snap) {
+    if (snap.tlPresets) state.tlPresets = { ...snap.tlPresets };
     for (const b of state.batches) if (!snap.batches.some((x) => x.bin === b.bin)) b.on = false;
     for (const x of snap.batches) { const b = binBatch(x.bin) || setBinOn(x.bin, x.on); Object.assign(b, x); }
     for (const [k, checked] of Object.entries(snap.rows)) if (state.rows[k]) state.rows[k].checked = checked;
@@ -1064,7 +1106,8 @@ function setupNow() {
     return {
         versions: state.versions, source: state.source, format: state.format, range: state.range, trackNames: state.trackNames,
         preset: $('preset').value, options: optionValues(),
-        batches: state.batches.filter((b) => b.on).map(({ bin, recurse, dest, preset }) => ({ bin, recurse, dest, preset: preset || '' }))
+        batches: state.batches.filter((b) => b.on).map(({ bin, recurse, dest, preset }) => ({ bin, recurse, dest, preset: preset || '' })),
+        timelinePresets: { ...state.tlPresets }
     };
 }
 
@@ -1092,6 +1135,7 @@ function applySetup(name) {
     const o = su.options || {};
     for (const id of ['sfxNo', 'sfxSubs', 'nameTpl']) if (typeof o[id] === 'string') $(id).value = o[id];
     for (const id of ['subfolders', 'matchRes', 'matchFps']) if (typeof o[id] === 'boolean') $(id).checked = o[id];
+    if (su.timelinePresets && typeof su.timelinePresets === 'object') state.tlPresets = { ...su.timelinePresets };
     for (const b of state.batches) b.on = false;
     const missing = [];
     for (const x of su.batches || []) {
@@ -1146,7 +1190,7 @@ function wire() {
     });
     // Snapshot before any tick-type change, wherever it comes from.
     document.addEventListener('change', (e) => {
-        if (e.target.matches && e.target.matches('input[type="checkbox"]') && !e.target.closest('#options')) {
+        if (e.target.matches && (e.target.matches('input[type="checkbox"]') || e.target.matches('select.row-preset')) && !e.target.closest('#options')) {
             // The change has already applied to the checkbox itself, but not yet to state.
             remember();
         }

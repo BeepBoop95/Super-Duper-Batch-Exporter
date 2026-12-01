@@ -1,12 +1,12 @@
 # Max's Super Duper Batch Exporter — user guide
 
-Version 2.1.0 · DaVinci Resolve Studio 21 (macOS)
+Version 2.2.0 · DaVinci Resolve Studio 21 (macOS)
 
 ## What it does
 
 The plugin renders every timeline in the bins you tick, in one go, each to that bin's folder, with and without subtitles. It runs inside DaVinci Resolve Studio, so there's no script to launch and nothing to set up per job beyond ticking bins and picking folders.
 
-A typical job: tick the desired bin, choose a folder, leave Versions on Both, press Render. You get a `_NoSubs.mp4` and `_Subs.mp4` for every timeline in the bin, rendered with your chosen preset, and a notification when they're done.
+A typical job: tick the desired bin, choose a folder, leave Versions on Both, press Render. You get a `_NoSubs.mp4` and `_Subs.mp4` for every timeline in the bin, rendered with your Master preset, and a notification when they're done.
 
 It can also export one file per marker or just the In to Out range, give each bin its own render preset, name files from a template, and save the whole setup to reuse next time.
 
@@ -78,13 +78,13 @@ The window reads left to right: pick bins, check their timelines, fine-tune one 
 | # | Area | What it's for |
 | --- | --- | --- |
 | 1 | Setups | Save and recall whole configurations by name |
-| 2 | Preset | The render preset for every bin that doesn't set its own |
+| 2 | Master preset | The render preset for everything that doesn't set its own |
 | 3 | Reload | Re-read bins, timelines, tracks and markers from Resolve |
 | 4 | Search | Filter the bin list by bin or timeline name |
 | 5 | Bins | Every bin in the project. Tick a bin to export it; click its name to see it |
-| 6 | Bin preset | This bin's own render preset, or "Same as top" |
+| 6 | Bin preset | This bin's own render preset, or "Master preset" to use the one in the toolbar |
 | 7 | Save exports to | This bin's destination folder, with Choose… to pick one |
-| 8 | Timeline list | The bin's timelines: tick box, output filename, subtitle track, markers, status |
+| 8 | Timeline list | The bin's timelines: tick box, output filename, render preset, subtitle track, markers, status |
 | 9 | Inspector | The selected timeline's tracks and markers |
 | 10 | Versions | No subs, Subs, or Both |
 | 11 | Subtitles | Where subtitles come from: a video track by name, or Resolve's built-in subtitles |
@@ -100,7 +100,7 @@ Everything starts in the bin list: a ticked bin exports, an unticked one doesn't
 
 1. **Tick a bin** in the sidebar. Its timelines appear in the middle, all ticked. The number beside a bin shows ticked timelines out of the total, for example 3/5.
 2. **Choose a folder.** Click Choose… under "Save exports to", or type or paste a path. While a ticked bin has no folder, its box glows amber and Render reports a problem.
-3. **Optional: pick a preset for this bin.** Leave it on "Same as top" to use the preset in the toolbar. Pick another to send this bin out differently, for example a 9X16 preset for a social bin.
+3. **Optional: set a Bin preset.** Leave it on "Master preset" to use the Master preset in the toolbar. Pick another to send this bin out differently, for example a 9X16 preset for a social bin. For a single timeline, use its Preset column (see Timelines and filenames).
 4. **Repeat** for each bin. Every bin keeps its own settings.
 
 Things worth knowing:
@@ -122,6 +122,20 @@ Every timeline in a ticked bin exports unless you untick it. Filenames come from
 - Click a row to show that timeline in the inspector on the right.
 - With the list selected, the up and down arrows move between timelines and Space ticks or unticks.
 
+**Preset per timeline**
+
+Presets work at three levels, and the most specific one wins:
+
+| Level | Where you set it | Applies to |
+|---|---|---|
+| Master preset | Toolbar, top right | Every timeline, unless something below overrides it |
+| Bin preset | Above the bin's folder | Every timeline in that bin |
+| Timeline preset | The timeline's Preset column | That timeline only |
+
+The Preset column shows the preset each timeline will actually use. Grey means it's inherited from the Bin preset, or the Master preset if the bin doesn't set one. To give one timeline its own preset, pick it from that row's dropdown; it turns pink. To make it follow the bin again, choose the first option in the dropdown (listed under "Bin preset" or "Master preset").
+
+Leave the Bin preset and Preset column alone and everything renders with the Master preset.
+
 **How a file is named**
 
 A file's name is the filename column, then a marker name when exporting markers, then the version suffix, for example `Brand film 60s_Hero_Subs.mp4`. Characters a Mac can't use in a filename become `_`.
@@ -134,7 +148,7 @@ A file's name is the filename column, then a marker name when exporting markers,
 | `{bin}` | The bin's name (just the last part, e.g. Promos) |
 | `{project}` | The Resolve project's name |
 | `{date}` | Today, as 2026-12-01 |
-| `{preset}` | The render preset used for that bin |
+| `{preset}` | The render preset that timeline uses |
 
 For example, `{bin}_{timeline}_{date}` gives `Promos_Spring Sale 30s_2026-12-01_Subs.mp4`.
 
@@ -238,7 +252,7 @@ Each issue says which bins or files it affects, why it matters, and how to fix i
 | Skipped | Skipped | Add to queue only: those files are left out; the rest can go ahead with Queue the rest |
 | Note | Heads up | Runs as described; Render anyway carries on |
 
-**Problems:** a ticked bin with no folder; no render preset chosen, or a bin's preset that no longer exists in Resolve; two exports that would write the same file; timelines whose tracks are still being read from Resolve.
+**Problems:** a ticked bin with no folder; no Master preset chosen, or a Bin or timeline preset that no longer exists in Resolve; two exports that would write the same file; timelines whose tracks are still being read from Resolve.
 
 **Notes:** timelines with no subtitle track found; an empty subtitle track; no In/Out set while Range is In to out; no markers ticked while Range is Markers; no built-in subtitle track while Subtitles is Built-in.
 
@@ -246,11 +260,11 @@ Each issue says which bins or files it affects, why it matters, and how to fix i
 
 **Saved setups** keep a whole configuration under a name, such as "Holiday deliverables", so a recurring job is one click.
 
-- **Save:** Setups (toolbar) > **Save current setup…**, type a name, Save. It stores the ticked bins with their folders, sub-bin choice and presets, plus Versions, Subtitles, Track names, Range, the toolbar preset and Options.
+- **Save:** Setups (toolbar) > **Save current setup…**, type a name, Save. It stores the ticked bins with their folders, sub-bin choice and presets, any per-timeline presets, plus Versions, Subtitles, Track names, Range, the Master preset and Options.
 - **Load:** pick the name from the Setups menu. Bins not in the open project are skipped and listed in Activity. Bins are matched by path, so a setup also works in another project with the same bin layout.
 - **Update** or **Delete** the setup you last loaded or saved, from the same menu.
 
-**Undo.** ⌘Z undoes the last tick: bins, timelines, markers, track settings, a bin's preset, or loading a setup. ⇧⌘Z redoes it. In a text field, ⌘Z undoes typing as usual.
+**Undo.** ⌘Z undoes the last tick: bins, timelines, markers, track settings, a bin's or timeline's preset, or loading a setup. ⇧⌘Z redoes it. In a text field, ⌘Z undoes typing as usual.
 
 **Options** (bottom bar)
 
@@ -260,7 +274,7 @@ Each issue says which bins or files it affects, why it matters, and how to fix i
 
 **Reload** (toolbar, circular arrow) re-reads the project after you've changed it in Resolve: new timelines, renamed tracks, moved markers, new In/Out points. Your ticks, filenames, marker picks and track settings are kept.
 
-**Saved automatically:** ticked bins and folders per project, Versions, Subtitles, Range, preset, options and setups. They come back next time you open the plugin.
+**Saved automatically:** ticked bins and folders per project, Versions, Subtitles, Range, presets, options and setups. They come back next time you open the plugin.
 
 ## Troubleshooting
 

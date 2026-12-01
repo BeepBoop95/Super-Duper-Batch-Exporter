@@ -42,4 +42,4 @@ Record anything that behaves differently from NOTES.md in NOTES.md with the Reso
 | 19 | Save a setup, change things, load it | Everything returns; ⌘Z undoes the load |
 | 20 | Close and reopen the plugin on a big project | Bin list appears at once; log says it was checked for changes |
 | 21 | After a render | Notification appears; clicking it or "Open folder" opens the output folder; log ends with "Output check" |
-
+| 22 | Set a different preset on one timeline (Preset column), render its bin | That timeline's files use it; the others use the bin's preset; reopening the plugin keeps the choice |

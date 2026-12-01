@@ -156,7 +156,7 @@ input[type="checkbox"]:disabled { opacity: 0.35; }
 
 .row {
     display: grid;
-    grid-template-columns: 14px minmax(80px, 1.2fr) minmax(80px, 1fr) 64px 52px 108px;
+    grid-template-columns: 14px minmax(80px, 1fr) minmax(80px, 0.95fr) minmax(110px, 1fr) 48px 56px 100px;
     align-items: center;
     column-gap: 12px;
     padding: 0 12px;
@@ -344,3 +344,11 @@ input[type="checkbox"]:checked, input[type="checkbox"]:indeterminate { box-shado
 .setup-form { padding: 14px 16px 4px; display: flex; flex-direction: column; gap: 10px; }
 .setup-form input[type="text"] { flex: 1; min-width: 260px; }
 .setup-form p { margin: 0; font-size: 12px; }
+
+/* Per-timeline preset: a quiet dropdown that looks like text until hovered. Grey = follows the bin,
+   pink = set for this timeline only. */
+.list .row select.row-preset { height: 22px; width: calc(100% + 6px); margin-left: -6px; padding: 0 2px; background: transparent;
+    border-color: transparent; color: var(--muted); text-overflow: ellipsis; }
+.list .row:hover select.row-preset { border-color: var(--line); }
+.list .row select.row-preset:focus { background: var(--surface-2); border-color: var(--accent); }
+.list .row select.row-preset.own { color: var(--accent-text); }
