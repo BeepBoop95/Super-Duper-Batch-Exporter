@@ -70,6 +70,8 @@ const state = {
     format: 'BurnIn',
     range: 'whole',           // whole | inout | markers
     busy: false,              // an export is running
+    rendering: false,         // ...and it renders (Render shows Stop)
+    stopping: false,          // Stop was pressed
     loaded: false,            // saved settings have been read
     setups: {},               // name -> saved setup
     project: null,            // Resolve project the batches belong to
@@ -270,18 +272,10 @@ function renderList() {
     const tls = b ? batchTimelines(b) : [];
     $('empty').hidden = !b || tls.length > 0;
     const list = $('timelines');
+    list.parentElement.classList.toggle('no-status', !tls.some((tl) => rowState(b, tl).status));
     list.replaceChildren(...tls.map((tl) => {
         const rs = rowState(b, tl);
-        const subs = subTracks(tl);
-        let pill;
-        if (!tl.loaded) pill = h('span', { class: 'muted', title: 'Reading tracks and markers from Resolve' }, '…');
-        const labels = subSource() === 'builtin'
-            ? tl.tracks.filter((t) => t.id.startsWith('S')).map((t) => t.id)
-            : subs.map((t) => t.id);
-        if (pill) { /* still reading */ } else if (labels.length && subsEmpty(tl)) pill = h('span', { class: 'pill warn', title: 'The subtitle track has no clips, so only one file is exported' }, `${labels.join(', ')} empty`);
-        else if (labels.length) pill = h('span', { class: 'pill', title: tl.custom ? 'Custom track settings' : '' }, labels.join(', ') + (tl.custom ? ' *' : ''));
-        else if (state.versions === 'none') pill = h('span', { class: 'muted', title: 'No subtitle track to turn off' }, '\u2013');
-        else pill = h('span', { class: 'pill warn' }, 'None');
+        const pill = subsCell(tl);
         const picked = pickedMarkers(tl);
         const markerText = !tl.loaded ? '…' : !tl.markers.length ? '–'
             : state.range === 'markers' ? `${picked} of ${tl.markers.length}` : String(tl.markers.length);
@@ -296,20 +290,75 @@ function renderList() {
             onchange: (e) => { rs.checked = e.target.checked; renderBatches(); renderSummary(); renderSelectAll(); }
         }),
         h('span', { class: 'name', title: tl.name }, tl.name),
-        h('input', {
-            type: 'text', value: rs.filename, spellcheck: 'false', 'aria-label': 'Output filename',
-            onfocus: () => select(tl.name),
-            class: rs.custom ? 'custom-name' : '',
-            title: rs.custom ? 'Renamed by hand. Clear it to go back to the filename template.' : 'From the filename template in Options',
-            oninput: (e) => { rs.filename = e.target.value; rs.custom = e.target.value.trim() !== ''; e.target.classList.toggle('custom-name', rs.custom); persist(); },
-            onblur: (e) => { if (!rs.custom) { rs.filename = templateName(b, tl); e.target.value = rs.filename; } }
-        }),
+        filenameCell(b, tl, rs),
         presetCell(b, tl),
         h('span', {}, pill),
         h('span', { class: 'num muted' }, markerText),
         statusCell(rs));
     }));
     renderSelectAll();
+}
+
+// Every file a row will write, without the extension (the render preset decides that): the filename,
+// then the marker name when exporting markers, then the subtitle suffix. Mirrors the engine.
+function outputNames(b, tl, base) {
+    const tags = state.range === 'markers' && tl.loaded && pickedMarkers(tl)
+        ? tl.markers.filter((m) => m.picked).map((m) => '_' + safeName(m.name)) : [''];
+    const versions = tl.loaded ? versionsFor(tl) : state.versions === 'both' ? [false, true] : [state.versions === 'subs'];
+    const out = [];
+    for (const tag of tags) for (const v of versions) out.push(`${base}${tag}${v ? $('sfxSubs').value : ''}`);
+    return out;
+}
+const safeName = (name) => String(name).replace(/[<>:"/\\|?*]/g, '_').trim();
+
+// Filename column: the editable name, then in grey whatever is added to it, e.g. "+ _Subs" when a
+// subtitled copy is made too, or the marker names. Hover lists every file in full.
+let measureCtx = null;
+function textWidth(text, el) {
+    measureCtx ||= document.createElement('canvas').getContext('2d');
+    measureCtx.font = getComputedStyle(el).font;
+    return measureCtx.measureText(text).width;
+}
+function filenameCell(b, tl, rs) {
+    const more = h('span', { class: 'more' });
+    const input = h('input', {
+        type: 'text', value: rs.filename, spellcheck: 'false', 'aria-label': 'Output filename',
+        onfocus: () => select(tl.name),
+        class: rs.custom ? 'custom-name' : '',
+        oninput: (e) => { rs.filename = e.target.value; rs.custom = e.target.value.trim() !== ''; e.target.classList.toggle('custom-name', rs.custom); update(); persist(); },
+        onblur: (e) => { if (!rs.custom) { rs.filename = templateName(b, tl); e.target.value = rs.filename; update(); } }
+    });
+    const cell = h('div', { class: 'fname' }, input, more);
+    function update() {
+        const base = safeName(rs.filename.trim() || tl.name);
+        const names = outputNames(b, tl, base);
+        const rest = names.map((n) => n.slice(base.length));
+        const extra = rest.filter(Boolean);
+        // One addition shows as is ("+ _Subs", "_Hero"); more than that as the first plus a count.
+        const head = rest.includes('') ? '+ ' : '';
+        const tail = extra.length > 1 ? ` + ${extra.length - 1} more` : '';
+        more.textContent = extra.length ? (head && tail ? `+ ${extra.length} more` : head + extra[0] + tail) : '';
+        const hint = rs.custom ? 'Renamed by hand. Clear it to go back to the filename template.' : 'From the filename template in Options';
+        cell.title = `${names.length === 1 ? 'Writes' : `Writes ${names.length} files`}:\n${names.join('\n')}\n\n${hint}`;
+        input.style.width = extra.length ? `${Math.ceil(textWidth(input.value || ' ', input)) + 20}px` : '';
+    }
+    requestAnimationFrame(update);
+    return cell;
+}
+
+// Subtitles column: what this timeline gets, in words. Which track that is goes in the tooltip.
+function subsCell(tl) {
+    if (!tl.loaded) return h('span', { class: 'muted', title: 'Reading tracks and markers from Resolve' }, '\u2026');
+    const src = subSource() === 'builtin' ? tl.tracks.filter((t) => t.id.startsWith('S')) : subTracks(tl);
+    const which = src.map((t) => `${t.id} \u201c${t.name}\u201d`).join(', ');
+    const custom = tl.custom ? '\nTrack settings changed for this timeline (Tracks tab).' : '';
+    if (state.versions === 'none') {
+        return h('span', { class: 'subs-state off', title: (src.length ? `Turned off while rendering: ${which}` : 'No subtitle track found') + custom }, 'Off');
+    }
+    if (!src.length) return h('span', { class: 'subs-state warn', title: `No subtitle track found, so the subtitled file will have none.${custom}` }, 'No track');
+    if (subsEmpty(tl)) return h('span', { class: 'subs-state warn', title: `${which} has no clips, so only the clean file is exported.${custom}` }, 'Empty');
+    return h('span', { class: 'subs-state on', title: `Subtitles from ${which}${state.versions === 'both' ? ', plus a clean file without them' : ''}.${custom}` },
+        state.versions === 'both' ? 'On + clean' : 'On');
 }
 
 function renderSelectAll() {
@@ -460,7 +509,12 @@ function renderSummary() {
         : 'Nothing selected';
     if (exports && queueable < exports) text += ` \u00b7 ${exports - queueable} only with Render`;
     $('summary').textContent = text;
-    $('render').disabled = !exports || state.busy;
+    // While rendering, Render becomes Stop.
+    const r = $('render');
+    r.classList.toggle('stop', state.rendering);
+    r.textContent = !state.rendering ? 'Render' : state.stopping ? 'Stopping\u2026' : 'Stop';
+    r.disabled = state.rendering ? state.stopping : !exports || state.busy;
+    r.title = state.rendering ? 'Stop (\u2318.): unrendered files are dropped and tracks put back' : 'Render (\u2318R)';
     $('queue').disabled = !queueable || state.busy;
     const n = collectIssues('render').length;
     $('issues').hidden = !n;
@@ -940,8 +994,10 @@ function buildPayload(render) {
     };
 }
 
-function setBusy(busy) {
+function setBusy(busy, rendering = false) {
     state.busy = busy;
+    state.rendering = busy && rendering;
+    if (!busy) state.stopping = false;
     $('reload').disabled = busy;
     renderSummary();
 }
@@ -988,21 +1044,45 @@ function showOpenFolder(payload) {
     };
 }
 
+// Stop the render in progress (the Render button turns into Stop while it runs).
+async function stopRun() {
+    if (!state.rendering || state.stopping) return;
+    state.stopping = true;
+    renderSummary();
+    if (window.resolveAPI.isMock) return;
+    const res = await window.resolveAPI.stopExport();
+    if (!res.ok) log(`Couldn't stop: ${res.error}`);
+}
+
+// After a run, a short result next to Open folder until the next run starts.
+function showLastRun(text, warn) {
+    const el = $('lastRun');
+    el.hidden = !text;
+    el.textContent = text || '';
+    el.classList.toggle('warn', Boolean(warn));
+}
+
 async function runReal(render) {
     const payload = buildPayload(render);
     $('openFolder').hidden = true;
+    showLastRun('');
     for (const it of payload.items) {
         if (state.rows[it.key]) { state.rows[it.key].status = 'Waiting'; state.rows[it.key].statusClass = ''; }
     }
     renderList();
-    setBusy(true);
+    setBusy(true, render);
     try {
         const res = await window.resolveAPI.startExport(payload);
-        if (!res.ok) { log(`Stopped: ${res.error}`); return; }
+        if (!res.ok) { log(`Stopped: ${res.error}`); showLastRun('Didn\u2019t start \u00b7 see Activity', true); return; }
         const r = res.data;
-        log(render
-            ? `Finished: ${r.rendered} rendered${r.failed ? `, ${r.failed} failed` : ''} in ${fmtDuration((r.seconds || 0) * 1000)}.`
-            : `Finished: ${r.queued} queued${r.leftOut.length ? `, ${r.leftOut.length} left out` : ''}.`);
+        const took = fmtDuration((r.seconds || 0) * 1000);
+        if (render && !r.stopped) log(`Finished: ${r.rendered} rendered${r.failed ? `, ${r.failed} failed` : ''} in ${took}.`);
+        if (!render) log(`Finished: ${r.queued} queued${r.leftOut.length ? `, ${r.leftOut.length} left out` : ''}.`);
+        showLastRun(render
+            ? [r.stopped ? 'Stopped' : null, `${r.rendered} rendered`, r.failed ? `${r.failed} failed` : null,
+                r.checkProblems ? `${r.checkProblems} to check` : null, took].filter(Boolean).join(' \u00b7 ')
+            : [`${r.queued} queued`, r.leftOut.length ? `${r.leftOut.length} left out` : null].filter(Boolean).join(' \u00b7 '),
+            r.stopped || r.failed || r.checkProblems);
         $('activity').hidden = false;
         $('activityToggle').setAttribute('aria-expanded', 'true');
         if (render && r.rendered) showOpenFolder(payload);
@@ -1032,17 +1112,25 @@ async function startExport(render) {
         renderList();
         if (!render) return;
         const t0 = Date.now();
+        setBusy(true, true);
+        showLastRun('');
+        let done = 0;
         for (const [i, r] of rows.entries()) {
+            if (state.stopping) { r.status = 'Stopped'; r.statusClass = 'warn'; r.pct = null; continue; }
             for (let pct = 0; pct <= 100; pct += 20) {
+                if (state.stopping) break;
                 r.status = `Rendering ${pct}%`; r.statusClass = 'active'; r.pct = pct; renderList();
                 const frac = (i + pct / 100) / rows.length;
                 onProgress({ type: 'progress', done: i, total: rows.length, frac, eta: frac > 0.03 ? (Date.now() - t0) / frac * (1 - frac) : null });
                 await new Promise((res) => setTimeout(res, 180));
             }
-            r.status = 'Done'; r.statusClass = 'done'; r.pct = null; renderList();
+            if (state.stopping) { r.status = 'Stopped'; r.statusClass = 'warn'; r.pct = null; renderList(); continue; }
+            r.status = 'Done'; r.statusClass = 'done'; r.pct = null; renderList(); done++;
         }
-        showProgress(null); renderSummary();
-        log('Preview finished. Nothing was rendered.');
+        const stopped = state.stopping;
+        renderList(); showProgress(null); setBusy(false);
+        showLastRun([stopped ? 'Stopped' : null, `${done} rendered`, fmtDuration(Date.now() - t0)].filter(Boolean).join(' \u00b7 '), stopped);
+        log(stopped ? 'Preview stopped. Nothing was rendered.' : 'Preview finished. Nothing was rendered.');
     }
 }
 
@@ -1108,6 +1196,9 @@ function toast(text) {
 
 // Edit > Undo / Redo (Cmd+Z, Shift+Cmd+Z) from the app menu: text fields keep their own undo.
 function editCommand(cmd) {
+    if (cmd === 'find') { $('binFilter').focus(); $('binFilter').select(); return; }
+    if (cmd === 'render') { if (!state.busy && !$('render').disabled) run(true); return; }
+    if (cmd === 'stop') { stopRun(); return; }
     const el = document.activeElement;
     const typing = el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && el.type === 'text'));
     if (typing) { document.execCommand(cmd); return; }
@@ -1221,12 +1312,15 @@ function wire() {
     if (window.resolveAPI.onEditCommand) window.resolveAPI.onEditCommand(editCommand);
     // In a browser preview (no app menu) the keys come straight to the page.
     document.addEventListener('keydown', (e) => {
-        if (!window.resolveAPI.isMock || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return;
-        const el = document.activeElement;
-        if (el && el.tagName === 'INPUT' && el.type === 'text') return;
+        if (!window.resolveAPI.isMock || !(e.metaKey || e.ctrlKey)) return;
+        const k = e.key.toLowerCase();
+        const cmd = k === 'f' ? 'find' : k === 'r' ? 'render' : k === '.' ? 'stop' : k === 'z' ? (e.shiftKey ? 'redo' : 'undo') : null;
+        if (!cmd) return;
         e.preventDefault();
-        undo(e.shiftKey);
+        editCommand(cmd);
     });
+    // Esc skips the splash. (Search clears itself on Esc; dialogs close on Esc by themselves.)
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && intro.up && state.data) endIntro(); });
 
     $('reload').addEventListener('click', load);
     $('binEnable').addEventListener('click', () => { setBinOn(state.binSel, true); selectFirst(); renderAll(); });
@@ -1260,7 +1354,7 @@ function wire() {
     $('preset').addEventListener('change', () => { applyTemplate(); renderAll(); });
     if (!window.resolveAPI.isMock) window.resolveAPI.onProgress(onProgress);
     $('queue').addEventListener('click', () => run(false));
-    $('render').addEventListener('click', () => run(true));
+    $('render').addEventListener('click', () => (state.rendering ? stopRun() : run(true)));
     $('splashRetry').addEventListener('click', load);
     $('splash').addEventListener('click', (e) => { if (state.data && e.target.tagName !== 'BUTTON') endIntro(); });
     $('issues').addEventListener('click', () => showIssues(collectIssues('render')));
@@ -1307,6 +1401,46 @@ async function showVersion() {
     $('splashVersion').textContent = v;
     $('appVersion').title = `Super Duper Batch Exporter ${v}`;
     log(`Super Duper Batch Exporter ${v}`);
+}
+
+/* Update notice: once per launch, a quiet check for a newer release on GitHub. If there is one, a button
+   next to the version opens what's new and the command that installs it. */
+async function checkForUpdate() {
+    if (!window.resolveAPI.checkUpdate) return;
+    const r = await window.resolveAPI.checkUpdate();
+    const u = r.ok && r.data;
+    if (!u || !u.newer) return;
+    log(`Version ${u.latest} is available (this is ${u.current}).`);
+    const btn = $('updateBtn');
+    btn.textContent = `Update to ${u.latest}`;
+    btn.hidden = false;
+    btn.onclick = () => showUpdate(u);
+}
+
+// Release notes are Markdown; show them as plain lines (headings bold, bullets as dots), never as HTML.
+function notesView(md) {
+    return md.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 40).map((l) => {
+        const head = /^#+\s*/.test(l);
+        const text = l.replace(/^#+\s*/, '').replace(/^[-*]\s+/, '\u2022 ').replace(/\*\*(.+?)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1');
+        return h('p', { class: head ? 'h' : '' }, text);
+    });
+}
+
+function showUpdate(u) {
+    const dlg = $('updateDlg');
+    $('updateTitle').textContent = `Version ${u.latest} is available`;
+    $('updateSub').textContent = `You have ${u.current}.`;
+    $('updateNotes').replaceChildren(...notesView(u.notes || ''));
+    $('updateNotes').hidden = !u.notes;
+    const cmd = u.source ? `cd "${u.source.replace(/(["\\$`])/g, '\\$1')}" && git pull && ./install.sh` : '';
+    $('updateHow').replaceChildren(...(cmd
+        ? [h('span', {}, 'Paste this into Terminal, then quit and reopen Resolve:'), h('code', {}, cmd)]
+        : [h('span', {}, 'Download it from the release page, run install.sh, then quit and reopen Resolve.')]));
+    $('updateCopy').hidden = !cmd;
+    $('updateCopy').onclick = async () => { await window.resolveAPI.copyText(cmd); dlg.close(); toast('Copied. Paste it into Terminal.'); };
+    $('updatePage').onclick = () => { window.resolveAPI.openReleases(u.url); dlg.close(); };
+    $('updateLater').onclick = () => dlg.close();
+    dlg.showModal();
 }
 
 // Full-window splash, shown on every launch: from the first paint, for at least SPLASH_MIN, and until the
@@ -1419,4 +1553,4 @@ window.addEventListener('error', (e) => { log(`Error: ${e.message}`); openActivi
 window.addEventListener('unhandledrejection', (e) => { log(`Error: ${e.reason && e.reason.message || e.reason}`); openActivity(); });
 
 grain(true);
-ensureApi().then(() => { fillIcons(); wire(); showVersion(); renderExportBar(); renderSetups(); load(); });
+ensureApi().then(() => { fillIcons(); wire(); showVersion(); setTimeout(checkForUpdate, 4000); renderExportBar(); renderSetups(); load(); });

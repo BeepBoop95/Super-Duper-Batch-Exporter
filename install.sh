@@ -25,7 +25,7 @@ if [ ! -f "$SRC/WorkflowIntegration.node" ]; then
     exit 1
 fi
 
-for f in manifest.xml main.js preload.js renderer.js engine.js settings.js index.html WorkflowIntegration.node; do
+for f in manifest.xml main.js preload.js renderer.js engine.js settings.js update.js index.html WorkflowIntegration.node; do
     [ -f "$SRC/$f" ] || { echo "Missing $SRC/$f"; exit 1; }
 done
 
@@ -35,7 +35,9 @@ fi
 
 echo "Installing to: $DEST"
 sudo mkdir -p "$DEST"
-sudo rsync -a --delete --exclude '.devtools' "$SRC"/ "$DEST"/   # --delete clears files removed from the plugin
+sudo rsync -a --delete --exclude '.devtools' --exclude '.source' "$SRC"/ "$DEST"/   # --delete clears files removed from the plugin
+# Remember where this copy of the repo lives, so the plugin's update notice can give the exact command.
+echo "$HERE" | sudo tee "$DEST/.source" >/dev/null
 if [ "${1:-}" = "--devtools" ]; then sudo touch "$DEST/.devtools"; echo "Dev tools will open on launch."; else sudo rm -f "$DEST/.devtools"; fi
 echo "Installed. Files:"
 ls -1 "$DEST"

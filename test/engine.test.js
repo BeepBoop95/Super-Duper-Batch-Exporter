@@ -79,6 +79,26 @@ test('Subtitles ticked without Also export clean: only the _Subs file', async ()
     assert.equal(world.rendered[0].tracks['video:3'], true);
 });
 
+test('Stop during the clean pass: Resolve is stopped, the subtitled pass never starts, unrendered jobs are removed, tracks restored', async () => {
+    const { resolve, world, timelines } = makeFake([subsTl('A'), subsTl('B')]);
+    const items = await itemsFrom(resolve, ['A', 'B'], out());
+    const statuses = {};
+    const emit = (e) => {
+        if (e.type === 'status') statuses[e.key] = e.text;
+        if (e.type === 'log' && e.msg.startsWith('Rendering 2 clean')) engine.requestStop();
+    };
+    const res = await engine.runExport(resolve, payload(items), emit, FAST);
+    assert.equal(res.stopped, true);
+    assert.equal(res.rendered, 0);
+    assert.equal(res.failed, 0, 'stopped jobs are not failures');
+    assert.ok(world.calls.some((c) => c[0] === 'StopRendering'));
+    assert.deepEqual(world.rendered.map((r) => r.name).sort(), ['A_NoSubs', 'B_NoSubs'], 'only the clean pass started');
+    assert.equal(world.jobs.length, 0, 'this run\'s jobs are gone from the queue');
+    assert.deepEqual(Object.values(statuses), ['Stopped', 'Stopped']);
+    for (const tl of timelines) assert.equal(tl.tracks.video[2].on, true, 'subs track restored');
+    assert.equal(engine.requestStop(), false, 'nothing to stop afterwards');
+});
+
 test('Track switches only happen on the Edit page', async () => {
     const { resolve, world } = makeFake([subsTl('A')]);
     await engine.runExport(resolve, payload(await itemsFrom(resolve, ['A'], out())), () => {}, FAST);

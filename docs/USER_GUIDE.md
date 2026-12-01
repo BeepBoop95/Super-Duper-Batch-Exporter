@@ -1,6 +1,6 @@
 # Max's Super Duper Batch Exporter — user guide
 
-Version 2.2.2 · DaVinci Resolve Studio 21 (macOS)
+Version 2.3.0 · DaVinci Resolve Studio 21 (macOS)
 
 ## What it does
 
@@ -52,10 +52,12 @@ Keep the clone in a normal local folder such as `~/Developer`. Don't put it in i
 ```bash
 cd ~/Developer/Super-Duper-Batch-Exporter
 git pull
-bash install.sh
+./install.sh
 ```
 
 Then quit and reopen Resolve. Your settings, bins, folders and saved setups are kept; they live outside the plugin folder.
+
+**Update notices.** Each time it opens, the plugin asks GitHub whether there's a newer release. If there is, **Update to 2.x.x** appears next to the version number in the toolbar. Click it to see what's new and to copy the exact install command for your copy of the repo; paste it into Terminal, then quit and reopen Resolve. The check only reads the public release list: nothing about you or your projects is sent, and if you're offline it simply doesn't show.
 
 The installer also copies in `WorkflowIntegration.node`, Blackmagic's bridge between the plugin and Resolve. It takes it from the previous install or from Resolve's developer examples. If it can't find one, it stops and says where to look.
 
@@ -68,7 +70,7 @@ Open the project you want to export from, then choose **Workspace > Workflow Int
 - **Every time after that:** the bin list from last time is ready behind the splash. The splash steps aside after a few seconds at most; the plugin checks Resolve for changes in the background (a thin bar under the toolbar) and updates the list when it's done. The Activity log says whether anything changed.
 - **If it can't read the project:** the splash shows the reason and a **Try again** button. The usual causes are no project open, or Resolve busy with a dialog.
 
-Timeline details (tracks, markers, In/Out) are read only for the bins you look at or tick. Until they arrive, the Subs and Markers columns show "…". That takes a few seconds per timeline.
+Timeline details (tracks, markers, In/Out) are read only for the bins you look at or tick. Until they arrive, the Subtitles and Markers columns show "…". That takes a few seconds per timeline.
 
 ## A tour of the window
 
@@ -139,6 +141,8 @@ Leave the Bin preset and Preset column alone and everything renders with the Mas
 
 **How a file is named**
 
+The Filename column shows each row's name, then in grey whatever gets added to it: `+ _Subs` when a subtitled copy is made as well, or the marker names when exporting markers (`_Hero + 3 more`). Hover over it to see every file the row will write.
+
 A file's name is the filename column, then a marker name when exporting markers, then `_Subs` for the subtitled version, for example `Brand film 60s_Hero_Subs.mp4`. Clean files get no suffix. Characters a Mac can't use in a filename become `_`.
 
 **Filename template** (Options > Filename) sets the filename column for every row. The default `{timeline}` uses the timeline's name.
@@ -175,7 +179,7 @@ Untick **Subtitles** again and the options go away. Clean files still turn off a
 Use this when your subtitles are clips on their own video track, such as Text+ captions or the titles a captioning plugin generates, on a track named `subs`.
 
 - The plugin finds the track by name. **Track names** lists the names it looks for, `subs, sub` by default, ignoring capitals. Add names separated by commas if some timelines use another.
-- The Subs column shows which track it found on each timeline, for example **V3**. **None** means no track matched, so the clean and subtitled files would come out the same.
+- The Subtitles column says what each timeline gets: **Off**, **On**, or **On + clean** (both files). **No track** (orange) means no track matched, so the subtitled file would have none. Hover to see which track it found, for example V3 "subs".
 - For a clean file, the plugin switches that track off just while the file renders, then switches it back on. Resolve only allows track switching on the Edit page, so it jumps to Edit during the render and returns to your page afterwards.
 
 **Subtitles: Built-in**
@@ -190,9 +194,9 @@ Uses Resolve's own subtitle track (S1 in the inspector) and leaves your tracks a
 
 - **On:** untick to leave a track out of this timeline's export, for example a temp music track. It's switched off only while rendering.
 - **Subs:** tick to treat a track as subtitles even if its name doesn't match.
-- A timeline you've changed shows `*` after its Subs label. **Reset to current state** undoes your changes. **Match to ticked timelines** copies them to every other ticked timeline, matching tracks by number (V1, V2, A1…).
+- Hovering a timeline's Subtitles cell tells you if its track settings were changed. **Reset to current state** undoes your changes. **Match to ticked timelines** copies them to every other ticked timeline, matching tracks by number (V1, V2, A1…).
 
-**Empty subtitle tracks:** if a timeline's subtitle track has no clips, as on a 1X1 cut without captions, the row shows "V3 empty". Only the clean file is made, because the two would be identical.
+**Empty subtitle tracks:** if a timeline's subtitle track has no clips, as on a 1X1 cut without captions, its Subtitles column says **Empty**. Only the clean file is made, because the two would be identical.
 
 ## Range
 
@@ -222,6 +226,8 @@ While it runs, leave Resolve alone: switching timelines or toggling tracks mid-r
 
 **Add to queue** puts the files in Resolve's render queue (Deliver page) without rendering, so you can start them later. Anything that needs a track switched is left out and listed in the Activity log. In practice: with Built-in subtitles everything queues; with Video track subtitles, only the files that match the timeline as it stands now do (usually the subtitled files, since the subs track is normally on). To queue clean files, switch the subs track off in Resolve first.
 
+**Stopping.** While a render runs, **Render** turns into **Stop** (or press ⌘.). The plugin stops Resolve's render, skips anything not started, takes this run's unrendered jobs out of Resolve's render queue, and switches subtitle tracks back on. Rows that didn't finish say **Stopped**. A file that was mid-render when you stopped is incomplete; delete it or render again.
+
 **Following progress**
 
 - Each row's Status shows a bar and percentage, then the outcome.
@@ -237,10 +243,13 @@ While it runs, leave Resolve alone: switching timelines or toggling tracks mid-r
 | Failed | Resolve reported an error, or a track wouldn't switch. Activity says which |
 | Queued / Partly queued | Add to queue only: all or some of its files are in Resolve's queue |
 | Left out | Nothing could be queued for it (needs Render) |
+| Stopped | You pressed Stop before this timeline finished |
+
+The Status column appears once there's something to show, so the list has more room for names before a render.
 
 **Output check.** After each file finishes, the plugin opens it and compares its length (to the frame) and picture size with what was asked for. It also spots files that were cut off mid-write, which can happen in synced folders such as iCloud Drive. The last Activity line sums it up, for example "Output check: all 10 files have the expected length and size".
 
-**When it's done** you get a Mac notification; click it to open the folder. **Open folder** also appears in the bottom bar. The first time, macOS may ask whether to allow notifications.
+**When it's done** you get a Mac notification; click it to open the folder. The bottom bar sums up the run next to **Open folder**, for example "12 rendered · 1 to check · 4 min 12 s"; it turns orange if anything failed, needs a check or was stopped. The first time, macOS may ask whether to allow notifications.
 
 ## The issues list
 
@@ -286,9 +295,10 @@ Most problems show up in Activity first, so open it before anything else.
 | --- | --- |
 | The plugin isn't in Workspace > Workflow Integrations | Quit Resolve fully and reopen it. If it's still missing, run `bash install.sh` again and read its last lines |
 | Splash says it couldn't read the project | Open a project in Resolve, close any open dialogs, then press Try again |
-| Subs or Markers column stays on "…" | Resolve is slow with that bin's timelines. Wait, or press Reload. Activity shows any error |
-| Subs column says None | The subtitle track's name isn't in Track names. Add it, or tick Subs on that track in the inspector |
-| A clean file still has subtitles | Check the Subs column shows the right track (e.g. V3) and that you used Render, not Add to queue. Make sure no other track also carries the captions |
+| Subtitles or Markers column stays on "…" | Resolve is slow with that bin's timelines. Wait, or press Reload. Activity shows any error |
+| Subtitles column says No track | The subtitle track's name isn't in Track names. Add it, or tick Subs on that track in the inspector |
+| A clean file still has subtitles | Hover the Subtitles cell to check it found the right track, and use Render, not Add to queue. Make sure no other track also carries the captions |
+| No update notice, though there's a newer version | The check needs internet access to github.com when the plugin opens. Update by hand: `git pull`, then `./install.sh` |
 | "Done – check" on a row | Read the CHECK line in Activity: it gives the file's length and size against what was asked for |
 | A file is incomplete | Render to a local folder, not iCloud Drive or another synced folder, then move the files |
 | "FAILED: Resolve didn't switch tracks" | Resolve ignored the track change. Make sure the timeline isn't locked and Resolve isn't showing a dialog, then render again |
@@ -314,6 +324,10 @@ The plugin is open source and developed on GitHub. Questions, bug reports and id
 
 | Keys | Does |
 | --- | --- |
+| ⌘R | Render (shows the issues list first if there is one) |
+| ⌘. | Stop the render |
+| ⌘F | Search bins and timelines |
+| Esc on the splash screen | Skip it (clicking it works too) |
 | ⌘Z / ⇧⌘Z | Undo / redo the last tick |
 | Option-click a bin's box | Tick or untick it with every bin inside it |
 | ↑ ↓ in the timeline list | Move between timelines |

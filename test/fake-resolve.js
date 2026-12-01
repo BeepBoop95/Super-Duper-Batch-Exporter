@@ -73,6 +73,8 @@ function makeFake(timelineDefs, opts = {}) {
             return true;
         },
         IsRenderingInProgress: async () => world.jobs.some((j) => j.state === 'Rendering'),
+        StopRendering: async () => { world.calls.push(['StopRendering']); for (const j of world.jobs) if (j.state === 'Rendering') j.state = 'Cancelled'; return true; },
+        DeleteRenderJob: async (id) => { world.calls.push(['DeleteRenderJob', id]); world.jobs = world.jobs.filter((j) => j.id !== id); return true; },
         GetRenderJobStatus: async (id) => {
             const j = world.jobs.find((x) => x.id === id);
             if (j.state === 'Rendering' && ++j.polls >= 2) j.state = 'Complete';

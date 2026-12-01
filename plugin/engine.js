@@ -428,13 +428,25 @@ function checkOutput(job, log) {
 
 /* ---------- Running an export ---------- */
 
+// The run in progress, so Stop can reach it. Stop asks Resolve to stop rendering; the run then skips
+// whatever is left, removes this run's unrendered jobs from Resolve's queue and restores tracks as usual.
+let current = null;
+function requestStop() {
+    if (!current || current.stop) return false;
+    current.stop = true;
+    current.emit({ type: 'log', msg: 'Stopping\u2026' });
+    Promise.resolve().then(() => current && current.project.StopRendering()).catch(() => {});
+    return true;
+}
+
 async function runExport(resolve, payload, emit = () => {}, timingOverride = {}) {
     const T = { ...DEFAULT_TIMING, ...timingOverride };
     const log = (msg) => emit({ type: 'log', msg });
     const status = (key, text, cls = '', pct = null) => emit({ type: 'status', key, text, cls, pct });
-    const result = { queued: 0, rendered: 0, failed: 0, leftOut: [], checked: 0, checkProblems: 0 };
+    const result = { queued: 0, rendered: 0, failed: 0, leftOut: [], checked: 0, checkProblems: 0, stopped: false, notRendered: 0 };
 
     const project = await getProject(resolve);
+    const run = { stop: false, project, emit };
     const render = Boolean(payload.render);
     if (!payload.items.length) throw new Error('Nothing is ticked.');
     if (payload.items.some((it) => !(it.preset || payload.preset))) throw new Error('Choose a render preset.');
@@ -442,6 +454,7 @@ async function runExport(resolve, payload, emit = () => {}, timingOverride = {})
     if (clash) throw new Error(`Filename clash: ${clash}. Rename one of them and try again.`);
     if (render && await project.IsRenderingInProgress()) throw new Error('A render is already running. Wait for it to finish, then try again.');
 
+    current = run;
     const originalTl = await project.GetCurrentTimeline();
     const originalPage = await resolve.GetCurrentPage();
     const byName = await timelinesByName(project);
@@ -567,6 +580,8 @@ async function runExport(resolve, payload, emit = () => {}, timingOverride = {})
             for (const id of ids) st[id] = (await project.GetRenderJobStatus(id)) || {};
             onProgress(st);
             if (ids.every((id) => !st[id].JobStatus || FINISHED.includes(st[id].JobStatus))) return st;
+            // After Stop, don't depend on Resolve marking every job Cancelled: once nothing renders, we're done.
+            if (current && current.stop && !(await project.IsRenderingInProgress())) return st;
             await sleep(T.poll);
         }
     }
@@ -579,6 +594,7 @@ async function runExport(resolve, payload, emit = () => {}, timingOverride = {})
         const applied = new Map(entries.map((e) => [e, { ...e.plan.current }]));
         try {
             for (const withSubs of [false, true]) {
+                if (run.stop) break;
                 const runs = [];
                 for (const e of entries) {
                     const jobs = e.jobs.filter((j) => j.withSubs === withSubs);
@@ -596,11 +612,12 @@ async function runExport(resolve, payload, emit = () => {}, timingOverride = {})
                     }
                     for (const j of jobs) runs.push({ ...j, e });
                 }
-                if (!runs.length) continue;
-                while (await project.IsRenderingInProgress()) {
+                if (!runs.length || run.stop) continue;
+                while (!run.stop && await project.IsRenderingInProgress()) {
                     log('Another render is already running. Waiting for it to finish first.');
                     await sleep(T.poll);
                 }
+                if (run.stop) continue;
                 await project.StartRendering(runs.map((j) => j.id));
                 log(`Rendering ${runs.length} ${withSubs ? 'subtitled' : 'clean'} ${runs.length === 1 ? 'export' : 'exports'}: ${runs.map((j) => j.label).join(', ')} ...`);
                 const final = await waitForJobs(runs, (st) => {
@@ -629,19 +646,33 @@ async function runExport(resolve, payload, emit = () => {}, timingOverride = {})
                     job.e.done++;
                     if (st.JobStatus === 'Complete') {
                         result.rendered++;
+                        job.rendered = true;
                         const bad = checkOutput(job, log);
                         if (bad) { result.checkProblems++; job.e.checkBad = true; } else result.checked++;
-                    } else { job.e.failed++; }
+                    } else if (run.stop) { job.e.stopped = (job.e.stopped || 0) + 1; } else { job.e.failed++; }
                 }
                 doneJobs += runs.length;
                 overall();
                 for (const e of entries) {
                     if (e.failed) status(e.item.key, 'Failed', 'warn');
+                    else if (run.stop && (e.stopped || e.done < e.jobs.length)) status(e.item.key, 'Stopped', 'warn');
                     else if (e.done === e.jobs.length) status(e.item.key, e.checkBad ? 'Done \u2013 check' : 'Done', e.checkBad ? 'warn' : 'done');
                     else if (e.done) status(e.item.key, `Rendering ${Math.round((e.done / e.jobs.length) * 100)}%`, 'active', Math.round((e.done / e.jobs.length) * 100));
                 }
             }
         } finally {
+            if (run.stop) {
+                // Take this run's unrendered jobs out of Resolve's queue, so a later "Render all" on the
+                // Deliver page can't render them with the wrong tracks.
+                for (const e of entries) {
+                    for (const j of e.jobs) {
+                        if (j.rendered) continue;
+                        result.notRendered++;
+                        try { await project.DeleteRenderJob(j.id); } catch (err) { /* best effort */ }
+                    }
+                    if (e.done < e.jobs.length || e.stopped) status(e.item.key, 'Stopped', 'warn');
+                }
+            }
             for (const e of entries) {
                 if (sameStates(applied.get(e), e.plan.current)) continue;
                 const wrong = await setTracks(e.tl, e.plan.current);
@@ -655,6 +686,7 @@ async function runExport(resolve, payload, emit = () => {}, timingOverride = {})
     const entries = [];
     try {
         for (const item of payload.items) {
+            if (run.stop) { status(item.key, 'Stopped', 'warn'); continue; }
             const tl = byName.get(item.name);
             if (!tl) { log(`Skipped (not found in project): ${item.name}`); status(item.key, 'Not found', 'warn'); continue; }
             const ranges = await rangesFor(tl, item);
@@ -708,6 +740,7 @@ async function runExport(resolve, payload, emit = () => {}, timingOverride = {})
             for (const e of entries) result.failed += e.failed - e.queueFailed;
         }
     } finally {
+        current = null;
         try { if (originalTl) await project.SetCurrentTimeline(originalTl); } catch (e) { /* best effort */ }
         try { if (originalPage) await resolve.OpenPage(originalPage); } catch (e) { /* best effort */ }
     }
@@ -717,6 +750,8 @@ async function runExport(resolve, payload, emit = () => {}, timingOverride = {})
     }
     if (!render && result.queued) log(`${result.queued} job(s) queued. Start them from the Deliver page.`);
     result.seconds = Math.round((Date.now() - t0) / 1000);
+    result.stopped = run.stop;
+    if (run.stop) log(`Stopped. ${result.rendered} rendered${result.notRendered ? `; ${result.notRendered} not rendered, removed from Resolve's render queue` : ''}. Tracks are back as they were.`);
     if (render && result.rendered) {
         log(result.checkProblems
             ? `Output check: ${result.checkProblems} file${result.checkProblems === 1 ? '' : 's'} need a look (see CHECK lines above).`
@@ -726,5 +761,5 @@ async function runExport(resolve, payload, emit = () => {}, timingOverride = {})
 }
 
 module.exports = {
-    getProjectData, getProjectName, getTimelineDetails, runExport, trackPlan, findClash, videoFileProblem, movieInfo, outputMismatch, framesToTc, safeName, variantsFor
+    getProjectData, getProjectName, getTimelineDetails, runExport, requestStop, trackPlan, findClash, videoFileProblem, movieInfo, outputMismatch, framesToTc, safeName, variantsFor
 };

@@ -9,7 +9,9 @@ without subtitles.
   Resolve's built-in subtitle track.
 - Range: whole timeline, In to Out, or one file per marker.
 - Filename templates (`{timeline}` `{bin}` `{project}` `{date}` `{preset}`), saved setups, undo for ticks.
+- Stop button mid-render (tracks restored, unrendered jobs cleared), full output names in the list.
 - Checks each rendered file's length and size, and notifies you when a render finishes.
+- Tells you when a new release is out, with the exact command to install it.
 
 **New here? Start with the [user guide](docs/USER_GUIDE.md)**: install, a tour of the window, and every feature step by step.
 
@@ -33,10 +35,13 @@ from a previous install or from Resolve's developer examples.
 
 ## Update
 
+When a new release is out, the plugin shows **Update to x.y.z** next to its version number, with the
+command to run. Or by hand:
+
 ```bash
 cd ~/Developer/Super-Duper-Batch-Exporter
 git pull
-bash install.sh
+./install.sh
 ```
 
 Then quit and reopen Resolve (it only loads plugins at startup).
@@ -52,6 +57,17 @@ Then quit and reopen Resolve (it only loads plugins at startup).
 - `bash install.sh --devtools` opens Electron's dev tools when the plugin starts.
 - Log file: `~/Library/Application Support/<plugin>/batch-export.log` (connection, timing, marker frame data).
 - Manual test pass inside Resolve: `TESTING.md`.
+
+### Releasing
+
+The update notice reads GitHub's **latest release**, so every version people should install needs one:
+
+1. Bump the version in `plugin/package.json` and `plugin/manifest.xml` (a test checks they match) and add
+   a `CHANGELOG.md` entry.
+2. Merge to `main`, then publish a release tagged `v<version>` (e.g. `v2.3.0`) from `main`, with that
+   changelog entry as the notes. The notes appear in the plugin's update dialog.
+
+Drafts and pre-releases are ignored by the check.
 
 `batch_export_v1.5.py` and `reference/` are the earlier Python script versions this replaced.
 

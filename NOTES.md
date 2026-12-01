@@ -97,3 +97,10 @@ stopped early. Bad files were spread across NoSubs/Subs and four timelines, so i
 track logic. Suspected cause: the cloud-synced destination. Not yet confirmed; test = same batch to
 a local folder. v1.5.2 adds `video_file_problem`/`check_output`, which warn after each render.
 Note: this folder is readable from the user's Terminal panel but not from Claude's own shell (macOS privacy).
+
+## To confirm on Resolve 21 (added 2.3.0)
+
+- `project.StopRendering()` stops a render started with `StartRendering(ids)`, and the jobs then report
+  `JobStatus: 'Cancelled'`. (The engine doesn't rely on it: after Stop it also returns once
+  `IsRenderingInProgress()` is false.)
+- `project.DeleteRenderJob(id)` removes an unrendered job from the Deliver queue.

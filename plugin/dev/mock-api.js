@@ -36,6 +36,13 @@
         getProjectData: () => delay(structuredClone(data)),
         chooseFolder: () => delay('/Volumes/Exports/Brand'),
         getVersion: () => delay('preview'),
+        // Add #update to the preview URL to see the update notice.
+        checkUpdate: () => delay(location.hash === '#update' ? { current: '2.2.2', latest: '2.3.0', newer: true,
+            url: 'https://github.com/BeepBoop95/Super-Duper-Batch-Exporter/releases/tag/v2.3.0',
+            notes: '## What\u2019s new\n\n- **Stop button** while rendering\n- Full output names in the list\n- Subtitles column says On or Off',
+            source: '/Users/you/Developer/Super-Duper-Batch-Exporter' } : null),
+        openReleases: () => delay(null),
+        copyText: () => delay(null),
         loadSettings: () => delay({ settings: null, imported: false }),
         saveSettings: () => delay(null),
         onProgress: () => {},
