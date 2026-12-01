@@ -45,3 +45,6 @@ Record anything that behaves differently from NOTES.md in NOTES.md with the Reso
 | 22 | Set a different preset on one timeline (Preset column), render its bin | That timeline's files use it; the others use the bin's preset; reopening the plugin keeps the choice |
 | 23 | Subtitles unticked, Render `T_subs` with V3 on | One file, named just the timeline name, no title visible; V3 back ON afterwards. Ticking Subtitles shows its options again |
 | 24 | Quit and reopen the plugin in a project it has opened before | Splash shows about 2 s then fades; clicking it skips sooner |
+| 25 | Render 3 timelines with Subtitles + Also export clean; press Stop during the clean pass | Resolve stops; no subtitled pass; Deliver queue has none of this run's unfinished jobs; V3 back ON; rows say Stopped; bottom bar "Stopped · …" |
+| 26 | Untick Subtitles, then tick it with Also export clean, then Range = Markers with 2 markers picked | Filename column: nothing extra, then `+ _Subs`, then `_<marker> + 3 more`; hover lists every file |
+| 27 | Publish a GitHub release newer than the installed version, then reopen the plugin | "Update to x.y.z" by the version within ~5 s; dialog shows notes and the right `cd … && git pull && ./install.sh` |

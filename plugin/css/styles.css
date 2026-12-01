@@ -8,7 +8,7 @@
     --surface-2: #180638;
     --text: #f4ecff;
     --text-2: #cdbbf0;
-    --muted: #8e7ab8;
+    --muted: #9d8ac6;          /* at least 5.5:1 on every surface, incl. selected rows (WCAG AA 4.5:1) */
     --line: rgba(190, 140, 255, 0.14);
     --line-strong: rgba(190, 140, 255, 0.28);
     --line-stronger: rgba(220, 180, 255, 0.5);
@@ -67,8 +67,13 @@ input[type="text"]:focus, select:focus { outline: none; border-color: var(--acce
 button { cursor: default; transition: background 0.12s; }
 button:hover { background: var(--hover); }
 button:active { background: var(--selected); }
-button.primary { background: var(--accent); border-color: transparent; color: #fff; font-weight: 500; padding: 0 16px; }
-button.primary:hover { background: var(--accent-hover); }
+/* Button pink is a shade deeper than --accent so white labels reach 4.9:1 (hover 4.6:1). */
+button.primary { background: #d90f72; border-color: transparent; color: #fff; font-weight: 500; padding: 0 16px; }
+button.primary:hover { background: #e0137a; }
+button.primary.stop { background: none; border-color: var(--accent); color: var(--accent-text); box-shadow: none; min-width: 72px; }
+button.primary.stop:hover { background: var(--accent-muted); }
+.last-run { color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.last-run.warn { color: var(--warn); }
 button:disabled { opacity: 0.4; pointer-events: none; }
 button.text { border-color: transparent; color: var(--accent-text); padding: 0 6px; }
 button.link { display: inline-flex; align-items: center; gap: 4px; background: none; border: none; color: var(--text-2); padding: 0 4px; }
@@ -133,7 +138,7 @@ input[type="checkbox"]:disabled { opacity: 0.35; }
     border-right: 0.5px solid var(--line);
 }
 .hd { padding: 12px 16px 6px; font-size: 11px; color: var(--muted); }
-.hd .muted { margin-left: 6px; opacity: 0.7; }
+.hd .muted { margin-left: 6px; }
 .batch-list { list-style: none; margin: 0; padding: 0 8px; flex: 1; overflow: auto; }
 .batch-list li { display: grid; grid-template-columns: 14px 1fr auto; column-gap: 8px; align-items: center; padding: 5px 8px; border-radius: var(--radius); color: var(--text-2); cursor: default; }
 .batch-list li:hover { background: var(--hover); }
@@ -156,11 +161,14 @@ input[type="checkbox"]:disabled { opacity: 0.35; }
 
 .row {
     display: grid;
-    grid-template-columns: 14px minmax(80px, 1fr) minmax(80px, 0.95fr) minmax(110px, 1fr) 48px 56px 100px;
+    grid-template-columns: 14px minmax(80px, 1fr) minmax(120px, 1.4fr) minmax(96px, 0.8fr) 76px 52px var(--status-w, 92px);
     align-items: center;
     column-gap: 12px;
     padding: 0 12px;
 }
+/* The Status column only takes room once a row has something to say. */
+.no-status { --status-w: 0px; }
+.no-status .row > :last-child { visibility: hidden; }
 .list-head { height: 26px; font-size: 11px; color: var(--muted); border-bottom: 0.5px solid var(--line); flex: none; }
 .list { flex: 1; overflow: auto; outline: none; }
 .list .row { height: 32px; border-bottom: 0.5px solid var(--line); }
@@ -168,6 +176,14 @@ input[type="checkbox"]:disabled { opacity: 0.35; }
 .list .row[aria-selected="true"] { background: var(--accent-muted); }
 .list .row .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .list .row input[type="text"] { height: 22px; background: transparent; border-color: transparent; width: calc(100% + 9px); margin-left: -9px; }
+.list .row .fname { display: flex; align-items: center; min-width: 0; }
+.list .row .fname input[type="text"] { flex: 0 0 auto; max-width: calc(100% + 9px); }
+.subs-state { white-space: nowrap; }
+.subs-state.on { color: var(--accent-text); }
+.subs-state.off { color: var(--text-2); }
+.subs-state.warn { color: var(--warn); }
+.list .row .fname input[type="text"]:focus { flex: 1 1 auto; }
+.list .row .fname .more { flex: 0 1 auto; min-width: 0; margin-left: -9px; color: var(--text-2); opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .list .row:hover input[type="text"] { border-color: var(--line); }
 .list .row input[type="text"]:focus { background: var(--surface-2); border-color: var(--accent); }
 .empty { text-align: center; color: var(--muted); margin-top: 48px; }
@@ -306,19 +322,31 @@ dialog h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .splash-bar.indeterminate .fill { width: 30%; transition: none; animation: slide 1.2s ease-in-out infinite; }
 .splash-sub { font-size: 12px; color: #d7b8ff; min-height: 16px; letter-spacing: 0.04em; }
 .splash-error { color: #ff7aa8; max-width: 90%; user-select: text; text-shadow: 0 0 6px rgba(255, 46, 136, 0.6); }
-.splash button.primary { background: #ff2e88; box-shadow: 0 0 12px #ff2e88; font-family: "Audiowide", sans-serif; }
+.splash button.primary { background: #d90f72; box-shadow: 0 0 12px #ff2e88; font-family: "Audiowide", sans-serif; }
 /* Film grain over the whole splash, re-dealt about 24 times a second (see grain() in renderer.js). */
 .splash-version { position: absolute; z-index: 6; right: 14px; bottom: 10px; font-family: "Audiowide", sans-serif; font-size: 11px;
     letter-spacing: 0.08em; color: rgba(215, 184, 255, 0.75); }
 .splash-grain { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none;
     mix-blend-mode: soft-light; opacity: 0.9; }
-@media (prefers-reduced-motion: reduce) { .splash-grid, .splash-bar.indeterminate .fill { animation: none; } }
+/* macOS "Reduce motion": nothing slides or fades. Bars of unknown length sit full and dimmed instead. */
+@media (prefers-reduced-motion: reduce) {
+    .splash-grid { animation: none; }
+    .splash-bar.indeterminate .fill, .progress.indeterminate .fill, .loading-bar.indeterminate .fill { animation: none; width: 100%; opacity: 0.45; }
+    .splash.leaving { transition: none; }
+}
 
 /* Synthwave touches for the main window */
 .toolbar h1 { font-family: "Russo One", sans-serif; font-style: italic; font-size: 16px; letter-spacing: 0.03em; text-transform: uppercase;
     background: linear-gradient(#bfe0ff 0%, #ffffff 45%, #ffb3e6 56%, #ff6fd2 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
     filter: drop-shadow(0 0 6px rgba(120, 140, 255, 0.6)); }
 .app-version { font-size: 11px; color: var(--text-2); opacity: 0.8; margin-left: -4px; align-self: center; font-variant-numeric: tabular-nums; }
+.toolbar button.update { color: var(--cyan); font-size: 12px; }
+#updateSub { margin: 4px 0 0; font-size: 12px; }
+.update-notes { padding: 12px 16px; overflow: auto; max-height: 240px; font-size: 12px; line-height: 1.5; color: var(--text-2); }
+.update-notes p { margin: 0 0 6px; }
+.update-notes .h { color: var(--text); font-weight: 600; margin-top: 6px; }
+.update-how { padding: 0 16px 12px; font-size: 12px; color: var(--text-2); }
+.update-how code { display: block; margin-top: 6px; padding: 8px; border-radius: var(--radius); background: var(--log-bg); color: var(--text); font: 11px ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .toolbar { box-shadow: 0 1px 0 rgba(255, 46, 200, 0.35), 0 2px 14px rgba(255, 46, 200, 0.12); }
 button.primary { box-shadow: var(--glow); }
 button.primary:hover { box-shadow: 0 0 16px rgba(255, 90, 165, 0.75); }

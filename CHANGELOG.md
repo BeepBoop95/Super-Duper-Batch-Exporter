@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.3.0 (2026-12-01)
+
+- **Stop:** while rendering, Render turns into Stop (⌘.). Stops Resolve's render, skips what hasn't
+  started, removes this run's unrendered jobs from Resolve's queue, restores tracks; rows say Stopped.
+- **Full output names:** the Filename column shows what's added in grey (`+ _Subs`, `_Hero + 3 more`);
+  hover lists every file the row writes.
+- **Subtitles column** (was Subs) says Off, On or On + clean instead of a track number; No track and
+  Empty in orange. The track it found is in the tooltip.
+- **Update notice:** on launch the plugin checks GitHub's latest release; if it's newer, "Update to x.y.z"
+  appears by the version with what's new and the exact install command (install.sh now records where
+  the repo lives).
+- Run summary in the bottom bar after a render ("12 rendered · 4 min 12 s"), orange if anything needs a look.
+- Shortcuts: ⌘R render, ⌘. stop, ⌘F search, Esc skips the splash.
+- Contrast: muted text raised to at least 5.5:1; Render/Choose buttons a shade deeper so white labels
+  pass WCAG AA (4.9:1). Checked with axe-core: no contrast failures.
+- Reduce motion: progress bars no longer slide and the splash no longer fades.
+- The Status column only takes room once something is rendering.
+
 ## 2.2.2 (2026-12-01)
 
 - Version number shown next to the title, in the corner of the splash screen, and at the top of Activity.

@@ -11,6 +11,7 @@
     <header class="toolbar">
         <h1>Super Duper Batch Exporter</h1>
         <span id="appVersion" class="app-version"></span>
+        <button id="updateBtn" class="link update" hidden></button>
         <span class="spacer"></span>
         <select id="setups" aria-label="Saved setups" title="Save the whole setup (bins, folders, presets, versions, options) and recall it later"></select>
         <span id="project" class="muted"></span>
@@ -55,7 +56,7 @@
                 <span>Timeline</span>
                 <span>Filename</span>
                 <span title="Render preset per timeline. Grey: follows the bin or master preset. Pink: set for this timeline only.">Preset</span>
-                <span>Subs</span>
+                <span>Subtitles</span>
                 <span class="num">Markers</span>
                 <span>Status</span>
             </div>
@@ -92,6 +93,7 @@
         <button id="activityToggle" class="link" aria-expanded="false"><span data-icon="chevron-right"></span>Activity</button>
         <button id="optionsToggle" class="link" aria-expanded="false"><span data-icon="chevron-right"></span>Options</button>
         <span id="summary" class="summary"></span>
+        <span id="lastRun" class="last-run" hidden></span>
         <button id="openFolder" class="link" hidden title="Open the folder the files were written to">Open folder</button>
         <button id="issues" class="link warn" hidden></button>
         <button id="queue" title="Queues the exports that need no track switch. The rest only render with Render, because Resolve reads track state when a job renders.">Add to queue</button>
@@ -104,6 +106,12 @@
     </dialog>
     <pre id="activity" class="activity" hidden></pre>
     <div id="toast" class="toast" hidden role="status"></div>
+    <dialog id="updateDlg" aria-labelledby="updateTitle">
+        <header><h2 id="updateTitle"></h2><p id="updateSub" class="muted"></p></header>
+        <div id="updateNotes" class="update-notes"></div>
+        <div id="updateHow" class="update-how"></div>
+        <footer class="dlg-foot"><button id="updateLater">Later</button><button id="updatePage">Open release page</button><button id="updateCopy" class="primary">Copy install command</button></footer>
+    </dialog>
     <dialog id="setupDlg" aria-labelledby="setupTitle">
         <header><h2 id="setupTitle">Save setup</h2></header>
         <form id="setupForm" method="dialog" class="setup-form">

@@ -1,6 +1,7 @@
 // Batch Export: Electron main process. Owns the connection to Resolve (Promise API);
 // the page talks to it through preload.js. The export logic itself lives in engine.js.
-const { app, BrowserWindow, ipcMain, dialog, Menu, Notification, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, Notification, shell, clipboard } = require('electron');
+const { checkForUpdate, RELEASES } = require('./update');
 const path = require('path');
 const fs = require('fs');
 const WorkflowIntegration = require('./WorkflowIntegration.node');
@@ -82,7 +83,8 @@ function notifyDone(payload, r) {
         const body = payload.render
             ? `${r.rendered} rendered${r.failed ? `, ${r.failed} failed` : ''}${mins ? ` in ${mins} min` : ''}.`
             : `${r.queued} queued in Resolve's render queue.`;
-        const n = new Notification({ title: r.failed ? 'Batch export finished with problems' : 'Batch export finished', body, silent: false });
+        const title = r.stopped ? 'Batch export stopped' : r.failed ? 'Batch export finished with problems' : 'Batch export finished';
+        const n = new Notification({ title, body, silent: false });
         n.on('click', () => { if (folders[0]) shell.openPath(folders[0]); });
         n.show();
     } catch (e) { fileLog(`Notification failed: ${e.message}`); }
@@ -115,7 +117,12 @@ function buildMenu() {
         { label: 'Edit', submenu: [
             { label: 'Undo', accelerator: 'CmdOrCtrl+Z', click: edit('undo') },
             { label: 'Redo', accelerator: 'Shift+CmdOrCtrl+Z', click: edit('redo') },
-            { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }
+            { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' },
+            { type: 'separator' }, { label: 'Find Bins and Timelines', accelerator: 'CmdOrCtrl+F', click: edit('find') }
+        ] },
+        { label: 'Export', submenu: [
+            { label: 'Render', accelerator: 'CmdOrCtrl+R', click: edit('render') },
+            { label: 'Stop', accelerator: 'CmdOrCtrl+.', click: edit('stop') }
         ] },
         { role: 'windowMenu' }
     ]));
@@ -165,6 +172,12 @@ app.whenReady().then(() => {
         if (err) throw new Error(err);
         return null;
     });
+    handle('app:checkUpdate', async () => {
+        try { return await checkForUpdate(__dirname); } catch (e) { fileLog(`Update check: ${e.message}`); return null; }
+    });
+    handle('app:openReleases', async (url) => shell.openExternal(String(url || '').startsWith(RELEASES) ? url : RELEASES));
+    handle('app:copy', async (text) => { clipboard.writeText(String(text)); return null; });
+    handle('export:stop', async () => engine.requestStop());
     handle('app:version', async () => require('./package.json').version);
     handle('settings:load', async () => settings.load(settingsFile()));
     handle('settings:save', async (s) => { settings.save(settingsFile(), s); return null; });
