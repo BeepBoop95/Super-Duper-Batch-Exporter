@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Batch export</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <header class="toolbar">
+        <h1>Super Duper Batch Exporter</h1>
+        <span class="spacer"></span>
+        <select id="setups" aria-label="Saved setups" title="Save the whole setup (bins, folders, presets, versions, options) and recall it later"></select>
+        <span id="project" class="muted"></span>
+        <label class="field">
+            <span>Preset</span>
+            <select id="preset"></select>
+        </label>
+        <button id="reload" class="icon" data-icon="refresh" title="Re-read bins, timelines, tracks and markers from Resolve" aria-label="Reload from Resolve"></button>
+    </header>
+    <div id="progress" class="progress" hidden role="progressbar" aria-label="Reading from Resolve"><div id="progressFill" class="fill"></div></div>
+
+    <div class="body">
+        <aside class="sidebar">
+            <div class="hd">Bins <span class="muted">tick to export</span></div>
+            <div class="bin-search"><input id="binFilter" type="text" spellcheck="false" placeholder="Search bins and timelines" aria-label="Search bins and timelines"></div>
+            <ul id="batches" class="batch-list" role="listbox" aria-label="Bins"></ul>
+            <div class="sidebar-hint">⌥-click a box to include sub-bins · ⌘Z undoes ticks</div>
+        </aside>
+
+        <section class="center">
+            <div id="batchConfig" class="batch-config">
+                <div id="binTitle" class="bin-title"></div>
+                <div id="binPrompt" class="bin-prompt" hidden>
+                    <span>This bin isn't being exported.</span>
+                    <button id="binEnable" class="primary">Export this bin</button>
+                </div>
+                <div id="binSettings" hidden>
+                    <div class="bin-row">
+                        <label class="check"><input type="checkbox" id="recurse"> Include sub-bins</label>
+                        <label class="field"><span>Preset</span><select id="binPreset" aria-label="Render preset for this bin"></select></label>
+                    </div>
+                    <div class="dest-label">Save exports to</div>
+                    <div id="destBox" class="dest">
+                        <input id="dest" type="text" spellcheck="false" placeholder="Choose a destination folder" aria-label="Destination folder">
+                        <button id="chooseDest" class="primary">Choose…</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tlHead" class="list-head row">
+                <input type="checkbox" id="selectAll" aria-label="Select all">
+                <span>Timeline</span>
+                <span>Filename</span>
+                <span>Subs</span>
+                <span class="num">Markers</span>
+                <span>Status</span>
+            </div>
+            <div id="timelines" class="list" tabindex="0" role="listbox" aria-label="Timelines"></div>
+            <p id="empty" class="empty" hidden>No timelines in this bin</p>
+        </section>
+
+        <aside class="inspector">
+            <div class="inspector-head">
+                <div id="inspectorTitle" class="inspector-title">No timeline selected</div>
+                <div id="inspectorTabs" class="seg" role="tablist"></div>
+            </div>
+            <div id="inspectorBody" class="inspector-body"></div>
+        </aside>
+    </div>
+
+    <section class="export-bar">
+        <div class="export-grid">
+            <span class="label">Versions</span>
+            <div class="cell"><div id="segVersions" class="seg"></div></div>
+            <span class="label">Subtitles</span>
+            <div class="cell"><div id="segSource" class="seg"></div><div id="sourceExtra" class="control"></div></div>
+            <span class="label">Range</span>
+            <div class="cell"><div id="segRange" class="seg"></div></div>
+        </div>
+        <div id="options" class="options" hidden>
+            <label class="check"><input type="checkbox" id="matchRes" checked> Match each timeline's resolution</label>
+            <label class="check"><input type="checkbox" id="matchFps" checked> Match frame rate</label>
+            <label class="check"><input type="checkbox" id="subfolders"> Put each timeline in its own subfolder</label>
+            <label class="field" title="Tokens: {timeline} {bin} {project} {date} {preset}. Rows you rename by hand keep their name."><span>Filename</span><input id="nameTpl" type="text" value="{timeline}" class="tpl" spellcheck="false"></label>
+            <label class="field"><span>No-subs suffix</span><input id="sfxNo" type="text" value="_NoSubs" class="short"></label>
+            <label class="field"><span>Subs suffix</span><input id="sfxSubs" type="text" value="_Subs" class="short"></label>
+        </div>
+    </section>
+
+    <footer class="bottom-bar">
+        <button id="activityToggle" class="link" aria-expanded="false"><span data-icon="chevron-right"></span>Activity</button>
+        <button id="optionsToggle" class="link" aria-expanded="false"><span data-icon="chevron-right"></span>Options</button>
+        <span id="summary" class="summary"></span>
+        <button id="openFolder" class="link" hidden title="Open the folder the files were written to">Open folder</button>
+        <button id="issues" class="link warn" hidden></button>
+        <button id="queue" title="Queues the exports that need no track switch. The rest only render with Render, because Resolve reads track state when a job renders.">Add to queue</button>
+        <button id="render" class="primary">Render</button>
+    </footer>
+    <dialog id="issuesDlg" aria-labelledby="issuesTitle">
+        <header><h2 id="issuesTitle"></h2></header>
+        <div id="issuesBody" class="issues-body"></div>
+        <footer id="issuesFoot" class="dlg-foot"></footer>
+    </dialog>
+    <pre id="activity" class="activity" hidden></pre>
+    <div id="toast" class="toast" hidden role="status"></div>
+    <dialog id="setupDlg" aria-labelledby="setupTitle">
+        <header><h2 id="setupTitle">Save setup</h2></header>
+        <form id="setupForm" method="dialog" class="setup-form">
+            <label class="field"><span>Name</span><input id="setupName" type="text" spellcheck="false" placeholder="e.g. Holiday deliverables"></label>
+            <p class="muted">Saves the ticked bins and their folders and presets, plus versions, subtitles, range and options.</p>
+        </form>
+        <footer class="dlg-foot"><button id="setupCancel">Cancel</button><button id="setupSave" class="primary">Save</button></footer>
+    </dialog>
+
+    <div id="splash" class="splash" hidden>
+        <div class="splash-sky"><div class="splash-sun"></div></div>
+        <div class="splash-floor"><div class="splash-grid"></div></div>
+        <div class="splash-card">
+            <h1 class="splash-title" aria-label="Max&rsquo;s Super Duper Batch Exporter">
+                <span class="splash-neon" aria-hidden="true">Max&rsquo;s Super Duper</span>
+                <span class="splash-chrome" aria-hidden="true"><span class="depth">Batch Exporter</span><span class="face">Batch Exporter</span><span class="edge">Batch Exporter</span><span class="shine">Batch Exporter</span></span>
+            </h1>
+        </div>
+        <div class="splash-status">
+            <div id="splashText" class="splash-text">Connecting to Resolve…</div>
+            <div id="splashBar" class="splash-bar indeterminate"><div id="splashFill" class="fill"></div></div>
+            <div id="splashSub" class="splash-sub"></div>
+            <div id="splashError" class="splash-error" hidden></div>
+            <button id="splashRetry" class="primary" hidden>Try again</button>
+        </div>
+        <canvas id="splashGrain" class="splash-grain" aria-hidden="true"></canvas>
+    </div>
+    <script src="renderer.js"></script>
+</body>
+</html>

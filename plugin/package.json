@@ -1,0 +1,9 @@
+{
+    "name": "batch-export",
+    "version": "2.0.0",
+    "description": "Batch export timelines from DaVinci Resolve Studio",
+    "main": "main.js",
+    "scripts": {
+        "start": "electron ."
+    }
+}
