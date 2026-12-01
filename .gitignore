@@ -1,0 +1,10 @@
+# macOS
+.DS_Store
+
+# Blackmagic's bridge to Resolve: ships with Resolve, copied in by install.sh
+plugin/WorkflowIntegration.node
+
+# Opens Electron dev tools when present (install.sh --devtools)
+plugin/.devtools
+
+node_modules/

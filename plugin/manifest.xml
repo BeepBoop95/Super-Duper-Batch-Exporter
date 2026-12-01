@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<BlackmagicDesign>
+    <Plugin>
+        <Id>com.batchexport.resolve</Id>
+        <Name>Super Duper Batch Exporter</Name>
+        <Version>2.1.0</Version>
+        <Description>Export many timelines at once, with and without subtitles</Description>
+        <FilePath>main.js</FilePath>
+    </Plugin>
+</BlackmagicDesign>
