@@ -35,6 +35,7 @@
         isMock: true,
         getProjectData: () => delay(structuredClone(data)),
         chooseFolder: () => delay('/Volumes/Exports/Brand'),
+        getVersion: () => delay('preview'),
         loadSettings: () => delay({ settings: null, imported: false }),
         saveSettings: () => delay(null),
         onProgress: () => {},

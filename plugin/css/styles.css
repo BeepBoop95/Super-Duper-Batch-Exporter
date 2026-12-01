@@ -308,6 +308,8 @@ dialog h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .splash-error { color: #ff7aa8; max-width: 90%; user-select: text; text-shadow: 0 0 6px rgba(255, 46, 136, 0.6); }
 .splash button.primary { background: #ff2e88; box-shadow: 0 0 12px #ff2e88; font-family: "Audiowide", sans-serif; }
 /* Film grain over the whole splash, re-dealt about 24 times a second (see grain() in renderer.js). */
+.splash-version { position: absolute; z-index: 6; right: 14px; bottom: 10px; font-family: "Audiowide", sans-serif; font-size: 11px;
+    letter-spacing: 0.08em; color: rgba(215, 184, 255, 0.75); }
 .splash-grain { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none;
     mix-blend-mode: soft-light; opacity: 0.9; }
 @media (prefers-reduced-motion: reduce) { .splash-grid, .splash-bar.indeterminate .fill { animation: none; } }
@@ -316,6 +318,7 @@ dialog h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .toolbar h1 { font-family: "Russo One", sans-serif; font-style: italic; font-size: 16px; letter-spacing: 0.03em; text-transform: uppercase;
     background: linear-gradient(#bfe0ff 0%, #ffffff 45%, #ffb3e6 56%, #ff6fd2 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
     filter: drop-shadow(0 0 6px rgba(120, 140, 255, 0.6)); }
+.app-version { font-size: 11px; color: var(--text-2); opacity: 0.8; margin-left: -4px; align-self: center; font-variant-numeric: tabular-nums; }
 .toolbar { box-shadow: 0 1px 0 rgba(255, 46, 200, 0.35), 0 2px 14px rgba(255, 46, 200, 0.12); }
 button.primary { box-shadow: var(--glow); }
 button.primary:hover { box-shadow: 0 0 16px rgba(255, 90, 165, 0.75); }

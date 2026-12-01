@@ -165,6 +165,7 @@ app.whenReady().then(() => {
         if (err) throw new Error(err);
         return null;
     });
+    handle('app:version', async () => require('./package.json').version);
     handle('settings:load', async () => settings.load(settingsFile()));
     handle('settings:save', async (s) => { settings.save(settingsFile(), s); return null; });
     handle('export:start', async (payload) => {

@@ -1,6 +1,6 @@
 # Max's Super Duper Batch Exporter — user guide
 
-Version 2.2.1 · DaVinci Resolve Studio 21 (macOS)
+Version 2.2.2 · DaVinci Resolve Studio 21 (macOS)
 
 ## What it does
 

@@ -1297,6 +1297,18 @@ function showProgress(p, big) {
     if (p) $('summary').textContent = p.text ? text : `${text}\u2026`;
 }
 
+// The plugin's version (from package.json), in the toolbar, on the splash and in Activity.
+async function showVersion() {
+    if (!window.resolveAPI.getVersion) return;
+    const r = await window.resolveAPI.getVersion();
+    if (!r.ok || !r.data) return;
+    const v = /^\d/.test(r.data) ? `v${r.data}` : r.data;
+    $('appVersion').textContent = v;
+    $('splashVersion').textContent = v;
+    $('appVersion').title = `Super Duper Batch Exporter ${v}`;
+    log(`Super Duper Batch Exporter ${v}`);
+}
+
 // Full-window splash, shown on every launch: from the first paint, for at least SPLASH_MIN, and until the
 // project is read (or SPLASH_MAX when a saved bin list is already showing behind it). Click to skip.
 const SPLASH_MIN = 2200, SPLASH_MAX = 6000;
@@ -1407,4 +1419,4 @@ window.addEventListener('error', (e) => { log(`Error: ${e.message}`); openActivi
 window.addEventListener('unhandledrejection', (e) => { log(`Error: ${e.reason && e.reason.message || e.reason}`); openActivity(); });
 
 grain(true);
-ensureApi().then(() => { fillIcons(); wire(); renderExportBar(); renderSetups(); load(); });
+ensureApi().then(() => { fillIcons(); wire(); showVersion(); renderExportBar(); renderSetups(); load(); });

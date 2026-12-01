@@ -38,3 +38,10 @@ test('nothing saved and nothing to import gives null', () => {
     const d = tmp();
     assert.deepEqual(settings.load(path.join(d, 'a.json'), path.join(d, 'b.json')), { settings: null, imported: false });
 });
+
+test('manifest.xml and package.json carry the same version', () => {
+    const fs = require('fs'), path = require('path');
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '../plugin/package.json'), 'utf8')).version;
+    const man = fs.readFileSync(path.join(__dirname, '../plugin/manifest.xml'), 'utf8').match(/<Version>([^<]+)<\/Version>/)[1];
+    assert.equal(man, pkg);
+});
