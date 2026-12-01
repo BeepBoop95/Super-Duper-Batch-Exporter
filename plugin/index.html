@@ -73,10 +73,8 @@
 
     <section class="export-bar">
         <div class="export-grid">
-            <span class="label">Versions</span>
-            <div class="cell"><div id="segVersions" class="seg"></div></div>
-            <span class="label">Subtitles</span>
-            <div class="cell"><div id="segSource" class="seg"></div><div id="sourceExtra" class="control"></div></div>
+            <label class="label check" title="Off: one clean file per timeline. On: a file with subtitles, plus a clean one if you tick Also export clean."><input type="checkbox" id="subsOn"> Subtitles</label>
+            <div class="cell"><div id="subsOptions" class="cell"><div id="segSource" class="seg"></div><div id="sourceExtra" class="control"></div><label class="check" title="Also export a file without subtitles, named without a suffix"><input type="checkbox" id="cleanToo"> Also export clean</label></div></div>
             <span class="label">Range</span>
             <div class="cell"><div id="segRange" class="seg"></div></div>
         </div>
@@ -85,8 +83,7 @@
             <label class="check"><input type="checkbox" id="matchFps" checked> Match frame rate</label>
             <label class="check"><input type="checkbox" id="subfolders"> Put each timeline in its own subfolder</label>
             <label class="field" title="Tokens: {timeline} {bin} {project} {date} {preset}. Rows you rename by hand keep their name."><span>Filename</span><input id="nameTpl" type="text" value="{timeline}" class="tpl" spellcheck="false"></label>
-            <label class="field"><span>No-subs suffix</span><input id="sfxNo" type="text" value="_NoSubs" class="short"></label>
-            <label class="field"><span>Subs suffix</span><input id="sfxSubs" type="text" value="_Subs" class="short"></label>
+            <label class="field" id="sfxSubsField"><span>Subs suffix</span><input id="sfxSubs" type="text" value="_Subs" class="short"></label>
         </div>
     </section>
 

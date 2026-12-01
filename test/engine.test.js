@@ -61,6 +61,24 @@ test('Render both: subs file is rendered with the track ON, no-subs with it OFF,
     assert.equal(world.current, timelines[0], 'original timeline restored');
 });
 
+test('Subtitles unticked: one clean file named without a suffix, subs track off for it, then restored', async () => {
+    const { resolve, world, timelines } = makeFake([subsTl('A')]);
+    const items = await itemsFrom(resolve, ['A'], out());
+    const res = await engine.runExport(resolve, payload(items, { versions: 'none', options: { sfxNo: '', sfxSubs: '_Subs', subfolders: false, matchRes: true, matchFps: true } }), () => {}, FAST);
+    assert.equal(res.rendered, 1);
+    assert.deepEqual(world.rendered.map((r) => r.name), ['A']);
+    assert.equal(world.rendered[0].tracks['video:3'], false, 'subs track off in the clean file');
+    assert.equal(timelines[0].tracks.video[2].on, true, 'subs track restored');
+});
+
+test('Subtitles ticked without Also export clean: only the _Subs file', async () => {
+    const { resolve, world } = makeFake([subsTl('A')]);
+    const items = await itemsFrom(resolve, ['A'], out());
+    await engine.runExport(resolve, payload(items, { versions: 'subs' }), () => {}, FAST);
+    assert.deepEqual(world.rendered.map((r) => r.name), ['A_Subs']);
+    assert.equal(world.rendered[0].tracks['video:3'], true);
+});
+
 test('Track switches only happen on the Edit page', async () => {
     const { resolve, world } = makeFake([subsTl('A')]);
     await engine.runExport(resolve, payload(await itemsFrom(resolve, ['A'], out())), () => {}, FAST);

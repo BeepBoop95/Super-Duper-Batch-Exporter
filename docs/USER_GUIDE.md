@@ -4,9 +4,9 @@ Version 2.2.0 · DaVinci Resolve Studio 21 (macOS)
 
 ## What it does
 
-The plugin renders every timeline in the bins you tick, in one go, each to that bin's folder, with and without subtitles. It runs inside DaVinci Resolve Studio, so there's no script to launch and nothing to set up per job beyond ticking bins and picking folders.
+The plugin renders every timeline in the bins you tick, in one go, each to that bin's folder, clean or with subtitles. It runs inside DaVinci Resolve Studio, so there's no script to launch and nothing to set up per job beyond ticking bins and picking folders.
 
-A typical job: tick the desired bin, choose a folder, leave Versions on Both, press Render. You get a `_NoSubs.mp4` and `_Subs.mp4` for every timeline in the bin, rendered with your Master preset, and a notification when they're done.
+A typical job: tick the desired bin, choose a folder, press Render. You get a clean `.mp4` for every timeline in the bin (tick Subtitles to add a `_Subs.mp4` too), rendered with your Master preset, and a notification when they're done.
 
 It can also export one file per marker or just the In to Out range, give each bin its own render preset, name files from a template, and save the whole setup to reuse next time.
 
@@ -86,10 +86,10 @@ The window reads left to right: pick bins, check their timelines, fine-tune one 
 | 7 | Save exports to | This bin's destination folder, with Choose… to pick one |
 | 8 | Timeline list | The bin's timelines: tick box, output filename, render preset, subtitle track, markers, status |
 | 9 | Inspector | The selected timeline's tracks and markers |
-| 10 | Versions | No subs, Subs, or Both |
+| 10 | Subtitles | Tick to add a subtitled version; its options appear when ticked |
 | 11 | Subtitles | Where subtitles come from: a video track by name, or Resolve's built-in subtitles |
 | 12 | Range | Whole timeline, In to out, or one file per marker |
-| 13 | Options | Resolution, frame rate, subfolders, filename template, suffixes |
+| 13 | Options | Resolution, frame rate, subfolders, filename template, subs suffix |
 | 14 | Activity | A log of everything the plugin did, including warnings |
 | 15 | Summary | How many files will be made, then live progress during a render |
 | 16 | Render | Queue and render now. Add to queue, beside it, only queues |
@@ -138,7 +138,7 @@ Leave the Bin preset and Preset column alone and everything renders with the Mas
 
 **How a file is named**
 
-A file's name is the filename column, then a marker name when exporting markers, then the version suffix, for example `Brand film 60s_Hero_Subs.mp4`. Characters a Mac can't use in a filename become `_`.
+A file's name is the filename column, then a marker name when exporting markers, then `_Subs` for the subtitled version, for example `Brand film 60s_Hero_Subs.mp4`. Clean files get no suffix. Characters a Mac can't use in a filename become `_`.
 
 **Filename template** (Options > Filename) sets the filename column for every row. The default `{timeline}` uses the timeline's name.
 
@@ -154,27 +154,28 @@ For example, `{bin}_{timeline}_{date}` gives `Promos_Spring Sale 30s_2026-12-01_
 
 **Renaming one file:** click its filename and type. A hand-typed name shows in pink and stays when the template changes. Clear the field to go back to the template.
 
-**Suffixes** (Options) are added for each version: `_NoSubs` and `_Subs` by default.
+**Subs suffix** (Options, shown when Subtitles is ticked) is added to subtitled files: `_Subs` by default. Clean files have no suffix.
 
 **Put each timeline in its own subfolder** (Options) writes each timeline's files into a folder named after its filename, inside the bin's folder.
 
 ## Subtitles
 
-Versions decides which files you get; Subtitles decides where the subtitles come from. With Both, each timeline gives a `_NoSubs` and a `_Subs` file.
+By default every timeline exports as one clean file, without subtitles, named just like the timeline (`Brand film 60s.mp4`).
 
-**Versions**
+Tick **Subtitles** to add a subtitled version. Its options appear next to it:
 
-- **No subs:** one file per timeline, without subtitles.
-- **Subs:** one file per timeline, with subtitles.
-- **Both:** one of each.
+- **Built-in / Video track:** where the subtitles come from (below).
+- **Also export clean:** ticked, you get both files, `Brand film 60s.mp4` and `Brand film 60s_Subs.mp4`. Unticked, you get only the subtitled one.
+
+Untick **Subtitles** again and the options go away. Clean files still turn off any subtitle track the plugin finds (see Video track below), so a timeline whose `subs` track is switched on still exports clean.
 
 **Subtitles: Video track** (subtitles made as clips)
 
 Use this when your subtitles are clips on their own video track, such as Text+ captions or the titles a captioning plugin generates, on a track named `subs`.
 
 - The plugin finds the track by name. **Track names** lists the names it looks for, `subs, sub` by default, ignoring capitals. Add names separated by commas if some timelines use another.
-- The Subs column shows which track it found on each timeline, for example **V3**. **None** means no track matched, so both versions would come out the same.
-- For the no-subs file, the plugin switches that track off just while the file renders, then switches it back on. Resolve only allows track switching on the Edit page, so it jumps to Edit during the render and returns to your page afterwards.
+- The Subs column shows which track it found on each timeline, for example **V3**. **None** means no track matched, so the clean and subtitled files would come out the same.
+- For a clean file, the plugin switches that track off just while the file renders, then switches it back on. Resolve only allows track switching on the Edit page, so it jumps to Edit during the render and returns to your page afterwards.
 
 **Subtitles: Built-in**
 
@@ -190,7 +191,7 @@ Uses Resolve's own subtitle track (S1 in the inspector) and leaves your tracks a
 - **Subs:** tick to treat a track as subtitles even if its name doesn't match.
 - A timeline you've changed shows `*` after its Subs label. **Reset to current state** undoes your changes. **Match to ticked timelines** copies them to every other ticked timeline, matching tracks by number (V1, V2, A1…).
 
-**Empty subtitle tracks:** if a timeline's subtitle track has no clips, as on a 1X1 cut without captions, the row shows "V3 empty". Only the no-subs file is made, because the two would be identical.
+**Empty subtitle tracks:** if a timeline's subtitle track has no clips, as on a 1X1 cut without captions, the row shows "V3 empty". Only the clean file is made, because the two would be identical.
 
 ## Range
 
@@ -212,13 +213,13 @@ Your picks survive Reload, as long as the markers are still in the same place.
 
 ## Rendering
 
-Use **Render** for anything with Video track subtitles. **Add to queue** can't hold a no-subs file, because Resolve reads track on/off when a job renders, not when it's queued.
+Use **Render** for anything with Video track subtitles. **Add to queue** can't hold a clean file of a timeline whose subtitle track is on, because Resolve reads track on/off when a job renders, not when it's queued.
 
-**Render** queues every file, then renders them in two passes: all the no-subs files, then all the with-subs files. Each timeline's subtitle track is off only during its no-subs pass and back on afterwards. When it's done, Resolve is left on the timeline and page you started from.
+**Render** queues every file, then renders them in two passes: all the clean files, then all the subtitled files. Each timeline's subtitle track is off only during its clean pass and back on afterwards. When it's done, Resolve is left on the timeline and page you started from.
 
 While it runs, leave Resolve alone: switching timelines or toggling tracks mid-render can end up in the files. Jobs already sitting in Resolve's render queue aren't touched; only this run's jobs render.
 
-**Add to queue** puts the files in Resolve's render queue (Deliver page) without rendering, so you can start them later. Anything that needs a track switched is left out and listed in the Activity log. In practice: with Built-in subtitles everything queues; with Video track subtitles, only the files that match the timeline as it stands now do (usually the with-subs files, since the subs track is normally on).
+**Add to queue** puts the files in Resolve's render queue (Deliver page) without rendering, so you can start them later. Anything that needs a track switched is left out and listed in the Activity log. In practice: with Built-in subtitles everything queues; with Video track subtitles, only the files that match the timeline as it stands now do (usually the subtitled files, since the subs track is normally on). To queue clean files, switch the subs track off in Resolve first.
 
 **Following progress**
 
@@ -260,7 +261,7 @@ Each issue says which bins or files it affects, why it matters, and how to fix i
 
 **Saved setups** keep a whole configuration under a name, such as "Holiday deliverables", so a recurring job is one click.
 
-- **Save:** Setups (toolbar) > **Save current setup…**, type a name, Save. It stores the ticked bins with their folders, sub-bin choice and presets, any per-timeline presets, plus Versions, Subtitles, Track names, Range, the Master preset and Options.
+- **Save:** Setups (toolbar) > **Save current setup…**, type a name, Save. It stores the ticked bins with their folders, sub-bin choice and presets, any per-timeline presets, plus Subtitles (and Also export clean), Track names, Range, the Master preset and Options.
 - **Load:** pick the name from the Setups menu. Bins not in the open project are skipped and listed in Activity. Bins are matched by path, so a setup also works in another project with the same bin layout.
 - **Update** or **Delete** the setup you last loaded or saved, from the same menu.
 
@@ -270,11 +271,11 @@ Each issue says which bins or files it affects, why it matters, and how to fix i
 
 - **Match each timeline's resolution:** renders at each timeline's own size, so 16X9, 9X16 and 1X1 timelines can share one preset. On by default.
 - **Match frame rate:** renders at each timeline's frame rate. On by default.
-- **Put each timeline in its own subfolder**, **Filename** template and **suffixes:** see Timelines and filenames.
+- **Put each timeline in its own subfolder**, **Filename** template and **Subs suffix:** see Timelines and filenames.
 
 **Reload** (toolbar, circular arrow) re-reads the project after you've changed it in Resolve: new timelines, renamed tracks, moved markers, new In/Out points. Your ticks, filenames, marker picks and track settings are kept.
 
-**Saved automatically:** ticked bins and folders per project, Versions, Subtitles, Range, presets, options and setups. They come back next time you open the plugin.
+**Saved automatically:** ticked bins and folders per project, Subtitles, Range, presets, options and setups. They come back next time you open the plugin.
 
 ## Troubleshooting
 
@@ -286,7 +287,7 @@ Most problems show up in Activity first, so open it before anything else.
 | Splash says it couldn't read the project | Open a project in Resolve, close any open dialogs, then press Try again |
 | Subs or Markers column stays on "…" | Resolve is slow with that bin's timelines. Wait, or press Reload. Activity shows any error |
 | Subs column says None | The subtitle track's name isn't in Track names. Add it, or tick Subs on that track in the inspector |
-| A `_NoSubs` file still has subtitles | Check the Subs column shows the right track (e.g. V3) and that you used Render, not Add to queue. Make sure no other track also carries the captions |
+| A clean file still has subtitles | Check the Subs column shows the right track (e.g. V3) and that you used Render, not Add to queue. Make sure no other track also carries the captions |
 | "Done – check" on a row | Read the CHECK line in Activity: it gives the file's length and size against what was asked for |
 | A file is incomplete | Render to a local folder, not iCloud Drive or another synced folder, then move the files |
 | "FAILED: Resolve didn't switch tracks" | Resolve ignored the track change. Make sure the timeline isn't locked and Resolve isn't showing a dialog, then render again |

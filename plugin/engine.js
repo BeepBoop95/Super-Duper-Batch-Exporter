@@ -602,7 +602,7 @@ async function runExport(resolve, payload, emit = () => {}, timingOverride = {})
                     await sleep(T.poll);
                 }
                 await project.StartRendering(runs.map((j) => j.id));
-                log(`Rendering ${runs.length} ${withSubs ? 'with-subs' : 'no-subs'} ${runs.length === 1 ? 'export' : 'exports'}: ${runs.map((j) => j.label).join(', ')} ...`);
+                log(`Rendering ${runs.length} ${withSubs ? 'subtitled' : 'clean'} ${runs.length === 1 ? 'export' : 'exports'}: ${runs.map((j) => j.label).join(', ')} ...`);
                 const final = await waitForJobs(runs, (st) => {
                     let share = 0;
                     let eta = null;
