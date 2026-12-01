@@ -882,7 +882,10 @@ async function load() {
         log('Reading project from Resolve…');
     }
     $('splashBar').hidden = false;
-    showProgress({ stage: fromCache ? 'Checking bins for changes' : 'Connecting to Resolve' }, state.firstLoad);
+    // On launch with a saved bin list, the splash steps aside after SPLASH_MAX at most and the check
+    // carries on in the bottom bar.
+    if (fromCache && intro.up) setTimeout(() => endIntro(), SPLASH_MAX);
+    showProgress({ stage: fromCache ? 'Checking bins for changes' : 'Connecting to Resolve' }, intro.up);
     let res;
     try {
         res = await window.resolveAPI.getProjectData({ trackNames: state.trackNames });
@@ -891,7 +894,7 @@ async function load() {
     }
     showProgress(null);
     if (!res.ok && state.firstLoad) splashError(res.error);
-    else splash(null);
+    else if (intro.up) endIntro(SPLASH_MIN - (Date.now() - intro.at));
     if (!res.ok) {
         log(`Couldn't read the project: ${res.error}`);
         if (!fromCache) {
@@ -953,7 +956,7 @@ function onProgress(evt) {
     if (evt.type === 'load') {
         if (!$('reload').disabled) return;   // a late event after loading finished
         // With the saved bin list on screen this is a background check, so say that rather than each step.
-        showProgress(state.firstLoad ? evt : { ...evt, stage: 'Checking bins for changes' }, state.firstLoad);
+        showProgress(state.firstLoad ? evt : { ...evt, stage: 'Checking bins for changes' }, intro.up);
         return;
     }
     if (evt.type === 'log') log(evt.msg);
@@ -1259,6 +1262,7 @@ function wire() {
     $('queue').addEventListener('click', () => run(false));
     $('render').addEventListener('click', () => run(true));
     $('splashRetry').addEventListener('click', load);
+    $('splash').addEventListener('click', (e) => { if (state.data && e.target.tagName !== 'BUTTON') endIntro(); });
     $('issues').addEventListener('click', () => showIssues(collectIssues('render')));
 
     // Arrow keys move through timelines, Space toggles the tick box.
@@ -1293,7 +1297,20 @@ function showProgress(p, big) {
     if (p) $('summary').textContent = p.text ? text : `${text}\u2026`;
 }
 
-// Full-window splash during the first load. Stages without a total slide; counted stages fill.
+// Full-window splash, shown on every launch: from the first paint, for at least SPLASH_MIN, and until the
+// project is read (or SPLASH_MAX when a saved bin list is already showing behind it). Click to skip.
+const SPLASH_MIN = 2200, SPLASH_MAX = 6000;
+const intro = { up: true, at: Date.now() };
+function endIntro(delay = 0) {
+    if (delay > 0) { setTimeout(() => endIntro(), delay); return; }
+    if (!intro.up || !$('splashRetry').hidden) return;
+    intro.up = false;
+    const el = $('splash');
+    el.classList.add('leaving');
+    setTimeout(() => { el.hidden = true; el.classList.remove('leaving'); grain(false); }, 450);
+}
+
+// Stages without a total slide; counted stages fill.
 const SPLASH_STEPS = { 'Connecting to Resolve': [0, 0.05], 'Finding timelines': [0.05, 0.15], 'Reading bins': [0.15, 1] };
 function splash(p, frac, text) {
     if (!p) { $('splash').hidden = true; grain(false); return; }
@@ -1389,4 +1406,5 @@ function openActivity() {
 window.addEventListener('error', (e) => { log(`Error: ${e.message}`); openActivity(); });
 window.addEventListener('unhandledrejection', (e) => { log(`Error: ${e.reason && e.reason.message || e.reason}`); openActivity(); });
 
+grain(true);
 ensureApi().then(() => { fillIcons(); wire(); renderExportBar(); renderSetups(); load(); });

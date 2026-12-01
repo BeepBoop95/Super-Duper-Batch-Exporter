@@ -44,3 +44,4 @@ Record anything that behaves differently from NOTES.md in NOTES.md with the Reso
 | 21 | After a render | Notification appears; clicking it or "Open folder" opens the output folder; log ends with "Output check" |
 | 22 | Set a different preset on one timeline (Preset column), render its bin | That timeline's files use it; the others use the bin's preset; reopening the plugin keeps the choice |
 | 23 | Subtitles unticked, Render `T_subs` with V3 on | One file, named just the timeline name, no title visible; V3 back ON afterwards. Ticking Subtitles shows its options again |
+| 24 | Quit and reopen the plugin in a project it has opened before | Splash shows about 2 s then fades; clicking it skips sooner |
