@@ -1,6 +1,6 @@
 # Max's Super Duper Batch Exporter — user guide
 
-Version 2.2.0 · DaVinci Resolve Studio 21 (macOS)
+Version 2.2.1 · DaVinci Resolve Studio 21 (macOS)
 
 ## What it does
 
@@ -63,8 +63,9 @@ The installer also copies in `WorkflowIntegration.node`, Blackmagic's bridge bet
 
 Open the project you want to export from, then choose **Workspace > Workflow Integrations > Super Duper Batch Exporter**. The plugin opens in its own window and works on whichever project is open in Resolve.
 
-- **First time in a project:** the splash screen shows while the plugin reads the project's bins, with a progress bar ("Reading bins 63 of 125"). On a large project, with hundreds of timelines and thousands of clips, this can take a minute or so.
-- **Every time after that:** the bin list from last time appears straight away. The plugin checks Resolve for changes in the background (a thin bar under the toolbar) and updates the list when it's done. The Activity log says whether anything changed.
+- **Every launch:** the splash screen shows for a couple of seconds. Click it to skip.
+- **First time in a project:** the splash stays up while the plugin reads the project's bins, with a progress bar ("Reading bins 63 of 125"). On a large project, with hundreds of timelines and thousands of clips, this can take a minute or so.
+- **Every time after that:** the bin list from last time is ready behind the splash. The splash steps aside after a few seconds at most; the plugin checks Resolve for changes in the background (a thin bar under the toolbar) and updates the list when it's done. The Activity log says whether anything changed.
 - **If it can't read the project:** the splash shows the reason and a **Try again** button. The usual causes are no project open, or Resolve busy with a dialog.
 
 Timeline details (tracks, markers, In/Out) are read only for the bins you look at or tick. Until they arrive, the Subs and Markers columns show "…". That takes a few seconds per timeline.

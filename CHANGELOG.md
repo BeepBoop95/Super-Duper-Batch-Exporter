@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.1 (2026-12-01)
+
+- The splash screen shows on every launch again (the saved bin list from 2.1.0 had been skipping it). It
+  stays at least about 2 seconds, fades out, and can be clicked to skip. With a saved bin list it steps
+  aside after 6 seconds at most while the check for changes carries on in the bottom bar.
+
 ## 2.2.0 (2026-12-01)
 
 - Render preset per timeline: a Preset column in the timeline list. Each timeline uses its own preset if

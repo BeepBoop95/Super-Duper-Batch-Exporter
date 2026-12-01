@@ -262,6 +262,7 @@ dialog h2 { margin: 0; font-size: 14px; font-weight: 600; }
 @font-face { font-family: "Mr Dafoe"; src: url("../fonts/MrDafoe.woff2") format("woff2"); font-display: block; }
 @font-face { font-family: "Audiowide"; src: url("../fonts/Audiowide.woff2") format("woff2"); font-display: block; }
 
+.splash.leaving { opacity: 0; transition: opacity 0.45s ease; pointer-events: none; }
 .splash { position: fixed; inset: 0; z-index: 10; overflow: hidden; display: flex; align-items: center; justify-content: center;
     background: linear-gradient(#0b0221 0%, #1d0447 45%, #5a0b5e 58%, #0b0221 58.2%); color: #f6e9ff; color-scheme: dark; }
 .splash-sky { position: absolute; left: 0; right: 0; top: 0; height: 58%; display: flex; justify-content: center; align-items: flex-end; overflow: hidden; }
