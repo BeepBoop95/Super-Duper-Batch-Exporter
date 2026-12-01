@@ -1,4 +1,4 @@
-# Super Duper Batch Exporter
+# Max's Super Duper Batch Exporter
 
 A DaVinci Resolve Studio Workflow Integration plugin that exports many timelines at once, with and
 without subtitles.
@@ -9,6 +9,8 @@ without subtitles.
 - Range: whole timeline, In to Out, or one file per marker.
 - Filename templates (`{timeline}` `{bin}` `{project}` `{date}` `{preset}`), saved setups, undo for ticks.
 - Checks each rendered file's length and size, and notifies you when a render finishes.
+
+**New here? Start with the [user guide](docs/USER_GUIDE.md)**: install, a tour of the window, and every feature step by step.
 
 Built and tested on DaVinci Resolve Studio 21 (macOS). See `CHANGELOG.md` for what's new.
 
@@ -52,4 +54,6 @@ Then quit and reopen Resolve (it only loads plugins at startup).
 
 `batch_export_v1.5.py` and `reference/` are the earlier Python script versions this replaced.
 
-Fonts in `plugin/fonts/` are under the SIL Open Font License (licence files alongside).
+## License
+
+MIT, see [LICENSE](LICENSE). Fonts in `plugin/fonts/` are under the SIL Open Font License (licence files alongside). `WorkflowIntegration.node` belongs to Blackmagic Design and isn't included.
