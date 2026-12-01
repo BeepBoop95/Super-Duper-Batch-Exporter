@@ -54,4 +54,6 @@ Then quit and reopen Resolve (it only loads plugins at startup).
 
 `batch_export_v1.5.py` and `reference/` are the earlier Python script versions this replaced.
 
-Fonts in `plugin/fonts/` are under the SIL Open Font License (licence files alongside).
+## License
+
+MIT, see [LICENSE](LICENSE). Fonts in `plugin/fonts/` are under the SIL Open Font License (licence files alongside). `WorkflowIntegration.node` belongs to Blackmagic Design and isn't included.
