@@ -4,8 +4,9 @@ A DaVinci Resolve Studio Workflow Integration plugin that exports many timelines
 without subtitles.
 
 - Tick whole bins; each bin gets its own destination folder and, if you like, its own render preset.
-- Versions: no subs, subs, or both. Subtitles come from a video track named `subs` (switched off only
-  while the no-subs version renders, then restored) or from Resolve's built-in subtitle track.
+- Clean files by default; tick Subtitles to add a `_Subs` version (or export only that). Subtitles come
+  from a video track named `subs` (switched off only while clean files render, then restored) or from
+  Resolve's built-in subtitle track.
 - Range: whole timeline, In to Out, or one file per marker.
 - Filename templates (`{timeline}` `{bin}` `{project}` `{date}` `{preset}`), saved setups, undo for ticks.
 - Checks each rendered file's length and size, and notifies you when a render finishes.

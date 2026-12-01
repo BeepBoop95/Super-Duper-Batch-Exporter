@@ -63,7 +63,8 @@ const state = {
     selected: null,           // timeline name shown in the inspector
     tab: 'tracks',
     rows: {},                 // `${batch.id}|${name}` -> { checked, filename, status }
-    versions: 'both',         // none | subs | both  (none = "No subs")
+    versions: 'none',         // none | subs | both  (none = Subtitles unticked: clean file only)
+    cleanToo: true,           // with Subtitles ticked, also export a clean file
     source: 'video',          // builtin | video
     trackNames: 'subs, sub',
     format: 'BurnIn',
@@ -73,6 +74,8 @@ const state = {
     setups: {},               // name -> saved setup
     project: null,            // Resolve project the batches belong to
     byProject: {},            // saved bin choices per project
+    tlPresets: {},            // timeline name -> render preset set for that timeline only (current project)
+    tlPresetsByProject: {},   // the same, saved per project
     legacyBatches: null,
     pending: new Set(),       // timeline names whose tracks/markers are being read from Resolve
     failed: new Set()         // names whose read failed; not retried until Reload
@@ -112,10 +115,37 @@ function batchTimelines(batch) {
 function templateName(batch, tl) {
     const d = new Date();
     const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const vals = { timeline: tl.name, bin: batch.bin.split('/').pop(), project: state.project || '', date, preset: batch.preset || $('preset').value || '' };
+    const vals = { timeline: tl.name, bin: batch.bin.split('/').pop(), project: state.project || '', date, preset: effectivePreset(batch, tl) };
     const tpl = ($('nameTpl').value || '{timeline}').trim() || '{timeline}';
     const out = tpl.replace(/\{(\w+)\}/g, (m, k) => (k.toLowerCase() in vals ? vals[k.toLowerCase()] : m));
     return out.replace(/[<>:"/\\|?*]/g, '_').trim() || tl.name.replace(/[<>:"/\\|?*]/g, '_');
+}
+
+// The preset a timeline renders with: its own, else the bin preset, else the master preset.
+function effectivePreset(batch, tl) {
+    return state.tlPresets[tl.name] || batch.preset || $('preset').value || '';
+}
+
+function presetCell(b, tl) {
+    const own = state.tlPresets[tl.name] || '';
+    const inherited = b.preset || $('preset').value || 'No preset';
+    const from = b.preset ? 'the bin preset' : 'the master preset';
+    const sel = h('select', {
+        class: `row-preset${own ? ' own' : ''}`, 'aria-label': `Render preset for ${tl.name}`,
+        title: own ? `Set for this timeline only. Choose the first option to follow ${from} again.` : `Follows ${from}: ${inherited}`,
+        onclick: (e) => e.stopPropagation(),
+        onchange: (e) => {
+            if (e.target.value) state.tlPresets[tl.name] = e.target.value; else delete state.tlPresets[tl.name];
+            const rs = rowState(b, tl);
+            if (!rs.custom) rs.filename = templateName(b, tl);   // {preset} may be in the filename template
+            renderList(); renderSummary(); persist();
+        }
+    },
+    h('optgroup', { label: b.preset ? 'Bin preset' : 'Master preset' }, h('option', { value: '' }, inherited)),
+    h('optgroup', { label: 'This timeline only' }, ...state.data.presets.map((p) => h('option', { value: p }, p))));
+    if (own && !state.data.presets.includes(own)) sel.lastChild.append(h('option', { value: own }, `${own} (missing)`));
+    sel.value = own;
+    return sel;
 }
 
 function rowState(batch, tl) {
@@ -203,10 +233,10 @@ function renderBatchConfig() {
     if (sel && !b) $('empty').hidden = true;
     if (!b) return;
     $('recurse').checked = b.recurse;
-    // Preset for this bin: '' means the one chosen at the top of the window.
+    // Bin preset: '' means use the master preset.
     const top = $('preset').value;
     $('binPreset').replaceChildren(
-        h('option', { value: '' }, `Same as top (${top || 'none'})`),
+        h('option', { value: '' }, `Master preset (${top || 'none'})`),
         ...state.data.presets.map((p) => h('option', { value: p }, p)));
     $('binPreset').value = b.preset && (state.data.presets.includes(b.preset) || !state.data.presets.length) ? b.preset : (b.preset ? '' : '');
     if (b.preset && !state.data.presets.includes(b.preset)) {
@@ -245,11 +275,12 @@ function renderList() {
         const subs = subTracks(tl);
         let pill;
         if (!tl.loaded) pill = h('span', { class: 'muted', title: 'Reading tracks and markers from Resolve' }, '…');
-        const labels = state.source === 'builtin'
+        const labels = subSource() === 'builtin'
             ? tl.tracks.filter((t) => t.id.startsWith('S')).map((t) => t.id)
             : subs.map((t) => t.id);
         if (pill) { /* still reading */ } else if (labels.length && subsEmpty(tl)) pill = h('span', { class: 'pill warn', title: 'The subtitle track has no clips, so only one file is exported' }, `${labels.join(', ')} empty`);
         else if (labels.length) pill = h('span', { class: 'pill', title: tl.custom ? 'Custom track settings' : '' }, labels.join(', ') + (tl.custom ? ' *' : ''));
+        else if (state.versions === 'none') pill = h('span', { class: 'muted', title: 'No subtitle track to turn off' }, '\u2013');
         else pill = h('span', { class: 'pill warn' }, 'None');
         const picked = pickedMarkers(tl);
         const markerText = !tl.loaded ? '…' : !tl.markers.length ? '–'
@@ -273,6 +304,7 @@ function renderList() {
             oninput: (e) => { rs.filename = e.target.value; rs.custom = e.target.value.trim() !== ''; e.target.classList.toggle('custom-name', rs.custom); persist(); },
             onblur: (e) => { if (!rs.custom) { rs.filename = templateName(b, tl); e.target.value = rs.filename; } }
         }),
+        presetCell(b, tl),
         h('span', {}, pill),
         h('span', { class: 'num muted' }, markerText),
         statusCell(rs));
@@ -323,7 +355,7 @@ function tracksView(tl) {
             h('input', { type: 'checkbox', class: 'center-cell', checked: t.on, 'aria-label': `${t.id} on`,
                 onchange: (e) => { t.on = e.target.checked; tl.custom = true; refresh(); } }),
             h('input', { type: 'checkbox', class: 'center-cell', checked: t.sub, 'aria-label': `${t.id} is a subtitle track`,
-                disabled: !t.id.startsWith('V') || state.source !== 'video',
+                disabled: !t.id.startsWith('V') || subSource() !== 'video',
                 onchange: (e) => { t.sub = e.target.checked; tl.custom = true; refresh(); } }))),
         h('div', { class: 'inspector-foot' },
             h('button', { title: "Forget saved settings for this timeline and go back to its current state in Resolve",
@@ -381,7 +413,11 @@ function markersView(tl) {
 // Whether rendering this version of the timeline needs a track switched first. Resolve reads
 // track state when a job renders, so those exports can't wait in the Deliver queue.
 // The subtitle source for this timeline exists but holds no clips (seen on 1X1 cuts), so a with-subs
-// and a no-subs file would be identical. Only matters when both versions are asked for.
+// and a clean file would be identical. Only matters when both versions are asked for.
+// Where subtitles come from. With Subtitles unticked, clean files still turn off any video track
+// marked as subtitles (found by Track names), so a timeline whose subtitle track is on comes out clean.
+function subSource() { return state.versions === 'none' ? 'video' : state.source; }
+
 function subsEmpty(tl) {
     if (!tl.loaded || state.versions !== 'both') return false;
     const src = state.source === 'video' ? tl.tracks.filter((t) => t.sub) : tl.tracks.filter((t) => t.id.startsWith('S'));
@@ -395,7 +431,7 @@ function versionsFor(tl) {
 
 function needsSwitch(tl, withSubs) {
     return tl.tracks.some((t) => {
-        const target = state.source === 'video' && t.sub ? withSubs : t.on;
+        const target = subSource() === 'video' && t.sub ? withSubs : t.on;
         return target !== t.def.on;
     });
 }
@@ -440,11 +476,14 @@ function segmented(el, options, key, after) {
 }
 
 function renderExportBar() {
-    segmented($('segVersions'), [['none', 'No subs'], ['subs', 'Subs'], ['both', 'Both']], 'versions', renderAll);
     segmented($('segSource'), [['builtin', 'Built-in'], ['video', 'Video track']], 'source', renderAll);
     segmented($('segRange'), [['whole', 'Whole'], ['inout', 'In to out'], ['markers', 'Markers']], 'range', renderAll);
+    const on = state.versions !== 'none';
+    $('subsOn').checked = on;
+    $('cleanToo').checked = state.cleanToo;
+    $('subsOptions').hidden = !on;
+    $('sfxSubsField').hidden = !on;
     const extra = $('sourceExtra');
-    extra.hidden = state.versions === 'none';
     if (state.source === 'video') {
         extra.replaceChildren(
             h('span', {}, 'Track names'),
@@ -555,8 +594,8 @@ const joinList = (a) => a.join(', ');
 function collectIssues(mode) {
     const out = [];
     const add = (level, title, items, why, fix) => out.push({ level, title, items, why, fix });
-    const suffix = (withSubs) => (withSubs ? $('sfxSubs').value : $('sfxNo').value);
-    const vname = (withSubs) => (withSubs ? 'with subs' : 'no subs');
+    const suffix = (withSubs) => (withSubs ? $('sfxSubs').value : '');
+    const vname = (withSubs) => (withSubs ? 'subtitled' : 'clean');
     let targets = [];
     for (const b of activeBatches()) for (const tl of batchTimelines(b)) if (rowState(b, tl).checked) targets.push([b, tl]);
 
@@ -570,9 +609,13 @@ function collectIssues(mode) {
     const badPreset = [...new Set(targets.filter(([b]) => b.preset && !presets.includes(b.preset)).map(([b]) => `${b.bin.split('/').pop()}: ${b.preset}`))];
     if (badPreset.length) add('blocked', 'A bin\u2019s render preset no longer exists', badPreset,
         'Resolve doesn\u2019t have a preset with that name any more (renamed or deleted).',
-        ['Select the bin and pick another preset, or choose \u201cSame as top\u201d.']);
-    if (!$('preset').value && targets.some(([b]) => !b.preset)) add('blocked', 'No render preset chosen', ['Preset'],
-        'Pick a render preset at the top of the window.', ['Create one on Resolve\u2019s Deliver page if the list is empty, then press Reload.']);
+        ['Select the bin and pick another preset, or choose \u201cMaster preset\u201d.']);
+    const badTl = [...new Set(targets.filter(([, tl]) => state.tlPresets[tl.name] && !presets.includes(state.tlPresets[tl.name])).map(([, tl]) => `${tl.name}: ${state.tlPresets[tl.name]}`))];
+    if (badTl.length) add('blocked', 'A timeline\u2019s render preset no longer exists', badTl,
+        'Resolve doesn\u2019t have a preset with that name any more (renamed or deleted).',
+        ['Pick another preset in that timeline\u2019s Preset column, or choose its first option to follow the bin again.']);
+    if (targets.some(([b, tl]) => !effectivePreset(b, tl))) add('blocked', 'No render preset chosen', ['Preset'],
+        'Pick a master preset at the top of the window.', ['Create one on Resolve\u2019s Deliver page if the list is empty, then press Reload.']);
     const noDest = [...new Set(targets.filter(([b]) => !b.dest.trim()).map(([b]) => b.bin.split('/').pop()))];
     if (noDest.length) add('blocked', 'A bin has no destination folder', noDest,
         'Resolve needs a folder to write the files to.',
@@ -623,14 +666,14 @@ function collectIssues(mode) {
     if (state.source === 'video' && state.versions === 'both') {
         const same = targets.filter(([, tl]) => !tl.tracks.some((t) => t.sub)).map(([b, tl]) => rowState(b, tl).filename);
         if (same.length) add('note', 'No subtitle track found', same,
-            `No video track is named ${state.trackNames}, so the with-subs and no-subs files will look the same.`,
+            `No video track is named ${state.trackNames}, so the clean and subtitled files will look the same.`,
             ['Select the timeline, open the Tracks tab, and tick Subs on the subtitle track.',
                 'Or add the track\'s name to Track names in the export bar.']);
     }
     {
         const empty = targets.filter(([, tl]) => subsEmpty(tl)).map(([b, tl]) => rowState(b, tl).filename);
         if (empty.length) add('note', 'Subtitle track is empty', empty,
-            'The subtitle track on these timelines has no clips, so a with-subs file would match the no-subs one. Only the no-subs file is exported.',
+            'The subtitle track on these timelines has no clips, so a subtitled file would match the clean one. Only the clean file is exported.',
             ['Nothing to do if that\u2019s expected (for example a 1X1 cut without captions).', 'Otherwise add the subtitles in Resolve, then press Reload.']);
     }
     if (state.source === 'builtin' && state.versions !== 'none') {
@@ -694,15 +737,16 @@ async function run(render) {
 /* Saved settings */
 
 const optionValues = () => ({
-    sfxNo: $('sfxNo').value, sfxSubs: $('sfxSubs').value, subfolders: $('subfolders').checked, nameTpl: $('nameTpl').value,
+    sfxNo: '', sfxSubs: $('sfxSubs').value, subfolders: $('subfolders').checked, nameTpl: $('nameTpl').value,
     matchRes: $('matchRes').checked, matchFps: $('matchFps').checked
 });
 
 function collectSettings() {
     return {
         setups: state.setups,
+        tlPresetsByProject: state.project ? { ...state.tlPresetsByProject, [state.project]: state.tlPresets } : state.tlPresetsByProject,
         byProject: state.project ? { ...state.byProject, [state.project]: state.batches.filter((b) => b.on || b.dest).map(({ bin, recurse, dest, on, preset }) => ({ bin, recurse, dest, on, preset: preset || '' })) } : state.byProject,
-        preset: $('preset').value, versions: state.versions, source: state.source, trackNames: state.trackNames,
+        preset: $('preset').value, versions: state.versions, cleanToo: state.cleanToo, source: state.source, trackNames: state.trackNames,
         format: state.format, range: state.range, options: optionValues()
     };
 }
@@ -717,17 +761,18 @@ function persist() {
 function applySettings(s, imported) {
     const pick = (key, allowed) => { if (allowed.includes(s[key])) state[key] = s[key]; };
     pick('versions', ['none', 'subs', 'both']);
+    state.cleanToo = typeof s.cleanToo === 'boolean' ? s.cleanToo : state.versions !== 'subs';
     pick('source', ['builtin', 'video']);
     pick('format', ['BurnIn', 'EmbeddedCaptions', 'SeparateFile']);
     pick('range', ['whole', 'inout', 'markers']);
     if (typeof s.trackNames === 'string') state.trackNames = s.trackNames;
     if (s.preset && state.data.presets.includes(s.preset)) $('preset').value = s.preset;
     const o = s.options || {};
-    if (typeof o.sfxNo === 'string') $('sfxNo').value = o.sfxNo;
     if (typeof o.nameTpl === 'string' && o.nameTpl.trim()) $('nameTpl').value = o.nameTpl;
     if (typeof o.sfxSubs === 'string') $('sfxSubs').value = o.sfxSubs;
     for (const id of ['subfolders', 'matchRes', 'matchFps']) if (typeof o[id] === 'boolean') $(id).checked = o[id];
     state.byProject = (s.byProject && typeof s.byProject === 'object') ? s.byProject : {};
+    state.tlPresetsByProject = (s.tlPresetsByProject && typeof s.tlPresetsByProject === 'object') ? s.tlPresetsByProject : {};
     state.setups = (s.setups && typeof s.setups === 'object') ? s.setups : {};
     renderSetups();
     state.legacyBatches = Array.isArray(s.batches) ? s.batches : null;   // pre-2.0.4: one list for every project
@@ -786,8 +831,12 @@ function applyData(data, { fresh }) {
     if (state.pendingSettings) { applySettings(state.pendingSettings.settings, state.pendingSettings.imported); state.pendingSettings = null; }
     if (state.project !== data.project) {
         // Another project: park this one's bin choices and bring up the new one's.
-        if (state.project) state.byProject[state.project] = collectSettings().byProject[state.project];
+        if (state.project) {
+            state.byProject[state.project] = collectSettings().byProject[state.project];
+            state.tlPresetsByProject[state.project] = state.tlPresets;
+        }
         state.project = data.project;
+        state.tlPresets = { ...(state.tlPresetsByProject[data.project] || {}) };
         applyBatches(data.project);
     }
     // Real projects start with no batches (the user adds them); the preview fills in some so the UI can be judged.
@@ -876,14 +925,14 @@ function buildPayload(render) {
             items.push({
                 key: rowKey(b, tl.name), name: tl.name, dest: b.dest.trim(), filename: rs.filename.trim() || tl.name,
                 single: subsEmpty(tl) ? 'none' : undefined,
-                preset: b.preset || undefined,
+                preset: state.tlPresets[tl.name] || b.preset || undefined,
                 tracks: tl.tracks.map((t) => ({ key: t.key, id: t.id, on: t.on, sub: t.sub, cur: t.def.on })),
                 markers: tl.markers.filter((m) => m.picked).map((m) => ({ offset: m.offset, name: m.name }))
             });
         }
     }
     return {
-        render, preset: $('preset').value, versions: state.versions, source: state.source, range: state.range,
+        render, preset: $('preset').value, versions: state.versions, source: subSource(), range: state.range,
         format: state.format, options: optionValues(), items
     };
 }
@@ -1006,11 +1055,15 @@ function snapshot() {
             name: t.name, picked: t.markers.filter((m) => m.picked).map((m) => m.offset),
             tracks: t.tracks.map((x) => [x.id, x.on, x.sub]), custom: t.custom
         })),
-        binSel: state.binSel
+        binSel: state.binSel,
+        tlPresets: { ...state.tlPresets },
+        subs: [state.versions, state.cleanToo]
     };
 }
 
 function restore(snap) {
+    if (snap.tlPresets) state.tlPresets = { ...snap.tlPresets };
+    if (snap.subs) [state.versions, state.cleanToo] = snap.subs;
     for (const b of state.batches) if (!snap.batches.some((x) => x.bin === b.bin)) b.on = false;
     for (const x of snap.batches) { const b = binBatch(x.bin) || setBinOn(x.bin, x.on); Object.assign(b, x); }
     for (const [k, checked] of Object.entries(snap.rows)) if (state.rows[k]) state.rows[k].checked = checked;
@@ -1062,9 +1115,10 @@ function editCommand(cmd) {
    so a setup also works in another project with the same bin structure. */
 function setupNow() {
     return {
-        versions: state.versions, source: state.source, format: state.format, range: state.range, trackNames: state.trackNames,
+        versions: state.versions, cleanToo: state.cleanToo, source: state.source, format: state.format, range: state.range, trackNames: state.trackNames,
         preset: $('preset').value, options: optionValues(),
-        batches: state.batches.filter((b) => b.on).map(({ bin, recurse, dest, preset }) => ({ bin, recurse, dest, preset: preset || '' }))
+        batches: state.batches.filter((b) => b.on).map(({ bin, recurse, dest, preset }) => ({ bin, recurse, dest, preset: preset || '' })),
+        timelinePresets: { ...state.tlPresets }
     };
 }
 
@@ -1087,11 +1141,13 @@ function applySetup(name) {
     if (!su || !state.data) return;
     remember();
     for (const k of ['versions', 'source', 'format', 'range']) if (su[k]) state[k] = su[k];
+    state.cleanToo = typeof su.cleanToo === 'boolean' ? su.cleanToo : state.versions !== 'subs';
     if (su.trackNames) { state.trackNames = su.trackNames; }
     if (su.preset && state.data.presets.includes(su.preset)) $('preset').value = su.preset;
     const o = su.options || {};
-    for (const id of ['sfxNo', 'sfxSubs', 'nameTpl']) if (typeof o[id] === 'string') $(id).value = o[id];
+    for (const id of ['sfxSubs', 'nameTpl']) if (typeof o[id] === 'string') $(id).value = o[id];
     for (const id of ['subfolders', 'matchRes', 'matchFps']) if (typeof o[id] === 'boolean') $(id).checked = o[id];
+    if (su.timelinePresets && typeof su.timelinePresets === 'object') state.tlPresets = { ...su.timelinePresets };
     for (const b of state.batches) b.on = false;
     const missing = [];
     for (const x of su.batches || []) {
@@ -1146,7 +1202,7 @@ function wire() {
     });
     // Snapshot before any tick-type change, wherever it comes from.
     document.addEventListener('change', (e) => {
-        if (e.target.matches && e.target.matches('input[type="checkbox"]') && !e.target.closest('#options')) {
+        if (e.target.matches && (e.target.matches('input[type="checkbox"]') || e.target.matches('select.row-preset')) && !e.target.closest('#options')) {
             // The change has already applied to the checkbox itself, but not yet to state.
             remember();
         }
@@ -1171,6 +1227,9 @@ function wire() {
 
     $('reload').addEventListener('click', load);
     $('binEnable').addEventListener('click', () => { setBinOn(state.binSel, true); selectFirst(); renderAll(); });
+    const subsMode = () => { state.versions = !$('subsOn').checked ? 'none' : state.cleanToo ? 'both' : 'subs'; renderAll(); };
+    $('subsOn').addEventListener('change', subsMode);
+    $('cleanToo').addEventListener('change', (e) => { state.cleanToo = e.target.checked; subsMode(); });
     $('recurse').addEventListener('change', (e) => { currentBatch().recurse = e.target.checked; renderAll(); });
     $('binPreset').addEventListener('change', (e) => { remember(); currentBatch().preset = e.target.value; applyTemplate(); renderAll(); });
     $('dest').addEventListener('input', (e) => { const b = currentBatch(); b.dest = e.target.value; $('destBox').classList.toggle('needs', !b.dest.trim()); renderSummary(); persist(); });
@@ -1193,7 +1252,7 @@ function wire() {
         e.currentTarget.setAttribute('aria-expanded', String(open));
         $('activity').hidden = !open;
     });
-    for (const id of ['sfxNo', 'sfxSubs', 'subfolders', 'matchRes', 'matchFps']) $(id).addEventListener('input', () => { renderSummary(); persist(); });
+    for (const id of ['sfxSubs', 'subfolders', 'matchRes', 'matchFps']) $(id).addEventListener('input', () => { renderSummary(); persist(); });
     $('nameTpl').addEventListener('input', () => { applyTemplate(); renderList(); renderSummary(); persist(); });
     $('preset').addEventListener('change', () => { applyTemplate(); renderAll(); });
     if (!window.resolveAPI.isMock) window.resolveAPI.onProgress(onProgress);

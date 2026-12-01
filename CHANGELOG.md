@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.2.0 (2026-12-01)
+
+- Render preset per timeline: a Preset column in the timeline list. Each timeline uses its own preset if
+  set (shown in pink), else the Bin preset, else the Master preset (shown in grey). Saved per
+  project and in setups; undo covers it; `{preset}` in filename templates follows it.
+- The toolbar preset is now labelled "Master preset" and the per-bin one "Bin preset".
+- Subtitles are now a single tick box, off by default. Off: one clean file per timeline, named without a
+  suffix (no more `_NoSubs`), and the subtitle options are hidden. On: the source, track names and
+  "Also export clean" appear, and subtitled files get `_Subs`. Replaces the Versions row and the
+  No-subs suffix. Saved settings and setups carry over (Both = ticked with Also export clean).
+
 ## 2.1.0 (2026-12-01)
 
 Fixes

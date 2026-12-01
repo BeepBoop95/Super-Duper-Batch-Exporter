@@ -14,7 +14,7 @@
         <select id="setups" aria-label="Saved setups" title="Save the whole setup (bins, folders, presets, versions, options) and recall it later"></select>
         <span id="project" class="muted"></span>
         <label class="field">
-            <span>Preset</span>
+            <span>Master preset</span>
             <select id="preset"></select>
         </label>
         <button id="reload" class="icon" data-icon="refresh" title="Re-read bins, timelines, tracks and markers from Resolve" aria-label="Reload from Resolve"></button>
@@ -39,7 +39,7 @@
                 <div id="binSettings" hidden>
                     <div class="bin-row">
                         <label class="check"><input type="checkbox" id="recurse"> Include sub-bins</label>
-                        <label class="field"><span>Preset</span><select id="binPreset" aria-label="Render preset for this bin"></select></label>
+                        <label class="field"><span>Bin preset</span><select id="binPreset" aria-label="Bin preset"></select></label>
                     </div>
                     <div class="dest-label">Save exports to</div>
                     <div id="destBox" class="dest">
@@ -53,6 +53,7 @@
                 <input type="checkbox" id="selectAll" aria-label="Select all">
                 <span>Timeline</span>
                 <span>Filename</span>
+                <span title="Render preset per timeline. Grey: follows the bin or master preset. Pink: set for this timeline only.">Preset</span>
                 <span>Subs</span>
                 <span class="num">Markers</span>
                 <span>Status</span>
@@ -72,10 +73,8 @@
 
     <section class="export-bar">
         <div class="export-grid">
-            <span class="label">Versions</span>
-            <div class="cell"><div id="segVersions" class="seg"></div></div>
-            <span class="label">Subtitles</span>
-            <div class="cell"><div id="segSource" class="seg"></div><div id="sourceExtra" class="control"></div></div>
+            <label class="label check" title="Off: one clean file per timeline. On: a file with subtitles, plus a clean one if you tick Also export clean."><input type="checkbox" id="subsOn"> Subtitles</label>
+            <div class="cell"><div id="subsOptions" class="cell"><div id="segSource" class="seg"></div><div id="sourceExtra" class="control"></div><label class="check" title="Also export a file without subtitles, named without a suffix"><input type="checkbox" id="cleanToo"> Also export clean</label></div></div>
             <span class="label">Range</span>
             <div class="cell"><div id="segRange" class="seg"></div></div>
         </div>
@@ -84,8 +83,7 @@
             <label class="check"><input type="checkbox" id="matchFps" checked> Match frame rate</label>
             <label class="check"><input type="checkbox" id="subfolders"> Put each timeline in its own subfolder</label>
             <label class="field" title="Tokens: {timeline} {bin} {project} {date} {preset}. Rows you rename by hand keep their name."><span>Filename</span><input id="nameTpl" type="text" value="{timeline}" class="tpl" spellcheck="false"></label>
-            <label class="field"><span>No-subs suffix</span><input id="sfxNo" type="text" value="_NoSubs" class="short"></label>
-            <label class="field"><span>Subs suffix</span><input id="sfxSubs" type="text" value="_Subs" class="short"></label>
+            <label class="field" id="sfxSubsField"><span>Subs suffix</span><input id="sfxSubs" type="text" value="_Subs" class="short"></label>
         </div>
     </section>
 
