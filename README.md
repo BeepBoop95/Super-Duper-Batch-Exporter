@@ -1,2 +1,2 @@
-# Super-Super-Batch-Exporter
+# Super-Duper-Batch-Exporter
 A batch exporter for Davinci Resolve
