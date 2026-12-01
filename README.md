@@ -10,6 +10,8 @@ without subtitles.
 - Filename templates (`{timeline}` `{bin}` `{project}` `{date}` `{preset}`), saved setups, undo for ticks.
 - Checks each rendered file's length and size, and notifies you when a render finishes.
 
+**New here? Start with the [user guide](docs/USER_GUIDE.md)**: install, a tour of the window, and every feature step by step.
+
 Built and tested on DaVinci Resolve Studio 21 (macOS). See `CHANGELOG.md` for what's new.
 
 ## Install
