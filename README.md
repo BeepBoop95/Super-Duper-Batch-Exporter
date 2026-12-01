@@ -1,4 +1,4 @@
-# Super Duper Batch Exporter
+# Max's Super Duper Batch Exporter
 
 A DaVinci Resolve Studio Workflow Integration plugin that exports many timelines at once, with and
 without subtitles.
